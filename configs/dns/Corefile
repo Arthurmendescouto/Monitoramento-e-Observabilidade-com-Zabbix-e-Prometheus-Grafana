@@ -1,0 +1,12 @@
+cafeplanalto.lab:53 {
+    errors
+    hosts {
+        10.0.0.1 r-matriz.cafeplanalto.lab
+        10.0.0.2 r-filial.cafeplanalto.lab
+        172.20.10.10 dns.cafeplanalto.lab
+        172.20.10.20 web.cafeplanalto.lab loja.cafeplanalto.lab
+        172.20.20.20 cliente-carga.cafeplanalto.lab
+        172.20.10.21 api.cafeplanalto.lab
+        172.20.10.22 db.cafeplanalto.lab
+    }
+}

@@ -1,0 +1,110 @@
+# Café Planalto — Monitoramento e Observabilidade
+
+Laboratório de redes para uma torrefação fictícia com uma loja na matriz e clientes na filial. O projeto final deve demonstrar que a dupla consegue detectar uma indisponibilidade, localizar sua causa e acompanhar a recuperação com Zabbix e Prometheus + Grafana observando o mesmo ambiente.
+
+## Subir e verificar
+
+O laboratório atual monta os dois roteadores Linux, as três LANs, o CoreDNS e a loja em três camadas. A API instrumentada grava os pedidos no PostgreSQL e o k6 gera tráfego a partir do nó `cliente-carga`.
+
+Use Ubuntu 24.04 com Docker Engine, Containerlab 0.79 ou superior, GNU Make e iproute2. Na primeira execução, crie um arquivo `.env` na raiz com os valores abaixo. Escolha uma senha exclusiva para o laboratório. O Git já ignora esse arquivo.
+
+```dotenv
+POSTGRES_DB=cafeplanalto
+POSTGRES_USER=loja
+POSTGRES_PASSWORD=escolha_uma_senha_so_para_o_lab
+```
+
+Execute na raiz do repositório:
+
+```sh
+make up
+make check
+make check-app
+```
+
+No Windows, use um ambiente Linux (VM ou WSL2). Para o laboratório completo, o enunciado sugere 4 vCPU, 8 GB de RAM para a VM e 40 GB de disco. A primeira execução baixa as imagens e dependências.
+
+Na saída de `make check`, confira:
+
+1. A rota para `172.20.10.20` usa `eth1` e o gateway `172.20.20.1`.
+2. O traceroute passa pelo roteador da filial (`172.20.20.1`) e pelo da matriz (`10.0.0.1`) antes de chegar a `172.20.10.20`.
+3. O DNS retorna `172.20.10.20` para `loja.cafeplanalto.lab` e a requisição HTTP retorna a página Café Planalto.
+
+Guarde a saída do teste para o relatório. Se o traceroute funcionar e o nome falhar, confira o CoreDNS e se a consulta chega a `172.20.10.10`. Se o primeiro salto responder e o segundo falhar, confira o estado das interfaces WAN e as rotas dos dois roteadores.
+
+Para encerrar o laboratório, use `make down`. As bridges locais ficam disponíveis para reutilização.
+
+## Verificar a aplicação (A2 e A3)
+
+O `make check-app` verifica a saúde, o catálogo e a presença das cinco métricas obrigatórias. O k6 abre 8 consultas ao catálogo e 2 pedidos por segundo, via `loja.cafeplanalto.lab`. Ele registra um resumo a cada janela de dois minutos. Como os pedidos de teste são gravados no PostgreSQL, encerre o laboratório com `make down` depois do ensaio.
+
+```sh
+sudo docker logs --tail 30 clab-cafeplanalto-api
+sudo docker logs --tail 30 clab-cafeplanalto-cliente-carga
+```
+
+Nos logs da API procure as rotas `/produtos` e `/pedidos` com códigos `200` e `201`. Cada linha HTTP é um JSON com horário UTC, nível, rota, método, status e duração. O tempo medido pela API começa quando a requisição chega a ela. Para medir o tempo com a WAN incluída, observe a duração do k6 e, depois, as sondas da filial. Os contadores Prometheus começam de zero quando a API reinicia. Os pedidos continuam no volume do PostgreSQL.
+
+### Ensaiar lentidão e erros da API
+
+No Ubuntu, defina este atalho. Ele envia os comandos de controle diretamente ao IP da API pela rede de dados, enquanto o k6 continua acessando a loja pelo Nginx.
+
+```sh
+caos() {
+    sudo docker exec clab-cafeplanalto-cliente-carga curl --noproxy '*' \
+        --fail --silent --show-error --max-time 10 \
+        -H 'Content-Type: application/json' -d "$1" \
+        http://172.20.10.21:8000/admin/caos
+    echo
+}
+```
+
+1. Rode `caos '{"latencia_ms":800,"taxa_erro":0}'` e veja se os logs de catálogo e pedidos passam de 800 ms.
+2. Rode `caos '{"latencia_ms":0,"taxa_erro":0.2}'`, aguarde alguns segundos e procure respostas `500` com `"erro":"erro_simulado"`. A chance de falha é de 20% por requisição.
+3. Rode `caos '{"latencia_ms":0,"taxa_erro":0}'` e confirme a volta dos códigos `200` e `201`. O `/health` continua verificando o banco durante todo o ensaio.
+
+Guarde uma linha de log de cada condição e a saída do `make check-app`. O próximo checkpoint do enunciado é o Zabbix na LAN Gerência, com agentes, SNMP, ICMP, cenário web, dependências de triggers, mapa e notificação.
+
+## Topologia atual
+
+```mermaid
+flowchart LR
+    Cliente["cliente-carga · 172.20.20.20"] --- Filial["LAN Filial · 172.20.20.0/24"]
+    Filial --- RF["r-filial"]
+    RF ---|"WAN · 10.0.0.2 ↔ 10.0.0.1"| RM["r-matriz"]
+    RM --- Servicos["LAN Serviços · 172.20.10.0/24"]
+    RM --- Gerencia["LAN Gerência · 172.20.99.0/24"]
+    Servicos --- DNS["dns · 172.20.10.10"]
+    Servicos --- Web["web / loja · 172.20.10.20"]
+    Servicos --- API["api · 172.20.10.21"]
+    Servicos --- DB["db · 172.20.10.22"]
+```
+
+| Segmento | Rede | Gateway ou extremos |
+| --- | --- | --- |
+| Serviços | 172.20.10.0/24 | r-matriz 172.20.10.1 |
+| Gerência | 172.20.99.0/24 | r-matriz 172.20.99.1 |
+| Filial | 172.20.20.0/24 | r-filial 172.20.20.1 |
+| WAN | 10.0.0.0/30 | r-matriz 10.0.0.1, r-filial 10.0.0.2 |
+| Gerência fora de banda | 172.30.0.0/24 | Docker, via eth0 |
+
+| Nó | Destino | Próximo salto |
+| --- | --- | --- |
+| r-matriz | 172.20.20.0/24 | 10.0.0.2 |
+| r-filial | 172.20.10.0/24 e 172.20.99.0/24 | 10.0.0.1 |
+| Hosts das LANs | 172.20.0.0/16 e 10.0.0.0/30 | Gateway .1 da LAN |
+
+As rotas conectadas /24 têm preferência sobre a rota agregada /16. Assim, o host fala diretamente com vizinhos da própria LAN e envia o tráfego para as demais LANs pelo gateway. Isso mantém as sondagens da filial dependentes da WAN. Use os endereços da rede de dados nos alvos das ferramentas.
+
+## Etapas até a entrega
+
+| Etapa | O que implementar | Como demonstrar |
+| --- | --- | --- |
+| Infraestrutura (I) | Topologia, DNS, rotas, inicialização e documentação | Recriar o laboratório e repetir o traceroute e a consulta DNS da filial |
+| Aplicação (A) | Nginx como proxy, API com catálogo e pedidos no PostgreSQL, endpoint de saúde, métricas, logs JSON, controle de falhas e carga da filial | Criar um pedido, confirmar a persistência e observar as métricas variarem com a carga |
+| Zabbix (Z) | Agent 2, SNMP com descoberta de interfaces, ICMP, cenário web, triggers com dependências, mapa, dashboard e notificação | Explicar o alerta de WAN e verificar se os hosts da filial deixam de gerar alertas em cascata |
+| Prometheus e Grafana (P) | Exporters, sondas HTTP/DNS/ICMP na filial, regras, Alertmanager e painéis USE, RED e de negócio | Mostrar alvos, atividade da loja e o ciclo de alerta até a recuperação |
+| Observabilidade (O) | Loki e coletor de logs, correlação de erros com logs e dois SLOs com orçamento de erro | Abrir os logs a partir do intervalo do erro e explicar o orçamento restante |
+| Ensaio e entrega | Ensaiar as sete falhas e registrar resultados, versionar configurações, templates e dashboards, escrever relatório comparativo de 6 a 10 páginas | Apresentação de 20 minutos em dupla, com duas falhas sorteadas e arguição individual |
+
+Para cada ensaio, anote horário inicial, primeiro sinal em cada ferramenta, evidência da causa, ação de recuperação e horário da normalização. Esses dados fundamentam a comparação e a recomendação no relatório final.
