@@ -2,11 +2,16 @@ SHELL := /bin/bash
 TOPOLOGIA := cafeplanalto.clab.yml
 BRIDGES := sw-servicos sw-gerencia sw-filial
 CLIENTE := clab-cafeplanalto-cliente-carga
+ZABBIX := clab-cafeplanalto-zabbix-server
+DB_LOJA := clab-cafeplanalto-db
+PROVISIONAR_ZABBIX := python3 configs/zabbix/provisionar.py
 
-.PHONY: up build bridges down check check-app
+.PHONY: up build bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
 
 up: build bridges
+	$(PROVISIONAR_ZABBIX) preparar
 	sudo containerlab deploy -t $(TOPOLOGIA)
+	$(MAKE) configurar-zabbix
 
 build:
 	sudo docker build -f imagens/Dockerfile --target rede -t cafeplanalto/rede:lab imagens
@@ -15,6 +20,10 @@ build:
 	sudo docker build -f imagens/Dockerfile --target db -t cafeplanalto/db:lab imagens
 	sudo docker build -f imagens/Dockerfile --target api -t cafeplanalto/api:lab imagens
 	sudo docker build -f imagens/Dockerfile --target cliente-carga -t cafeplanalto/cliente-carga:lab imagens
+	sudo docker build -f imagens/Dockerfile --target roteador -t cafeplanalto/roteador:lab imagens
+	sudo docker build -f imagens/Dockerfile --target zabbix-db -t cafeplanalto/zabbix-db:lab imagens
+	sudo docker build -f imagens/Dockerfile --target zabbix-server -t cafeplanalto/zabbix-server:lab imagens
+	sudo docker build -f imagens/Dockerfile --target zabbix-web -t cafeplanalto/zabbix-web:lab imagens
 
 bridges:
 	@set -e; for bridge in $(BRIDGES); do \
@@ -43,3 +52,36 @@ check-app:
 	@echo
 	@saida="$$(sudo docker exec $(CLIENTE) curl --noproxy '*' --fail --silent --show-error --max-time 10 http://172.20.10.21:8000/metrics)" && \
 		echo "$$saida" | awk '/^# TYPE http_requests_total counter$$/ { http=1; print } /^# TYPE http_request_duration_seconds histogram$$/ { duracao=1; print } /^(pedidos_criados_total|pedidos_valor_reais_total|db_pool_conexoes_em_uso) / { negocio++; print } END { exit !(http && duracao && negocio == 3) }'
+
+configurar-postgres-monitor:
+	@echo "Aguardando o PostgreSQL da loja para habilitar a leitura de métricas..."
+	@for tentativa in {1..60}; do \
+		if sudo docker exec $(DB_LOJA) sh -ec 'pg_isready -q -h 127.0.0.1 -U "$$POSTGRES_USER" -d postgres'; then \
+			sudo docker exec $(DB_LOJA) sh -ec 'psql -X -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d postgres -f /opt/agente/monitoramento.sql'; \
+			exit $$?; \
+		fi; \
+		sleep 2; \
+	done; echo "PostgreSQL da loja ainda não está disponível." >&2; exit 1
+
+configurar-zabbix: configurar-postgres-monitor
+	$(PROVISIONAR_ZABBIX) configurar
+
+exportar-zabbix:
+	$(PROVISIONAR_ZABBIX) exportar
+
+check-zabbix:
+	sudo docker exec $(ZABBIX) ip route get 10.0.0.2
+	sudo docker exec --user zabbix $(ZABBIX) /usr/sbin/fping -c 3 10.0.0.1 10.0.0.2 172.20.20.20
+	sudo docker exec $(ZABBIX) snmpwalk -v2c -c cafeplanalto-lab -m '' -On 10.0.0.1 .1.3.6.1.2.1.31.1.1.1.1
+	sudo docker exec $(ZABBIX) snmpwalk -v2c -c cafeplanalto-lab -m '' -On 10.0.0.2 .1.3.6.1.2.1.31.1.1.1.1
+
+check-agentes:
+	@for ip in 172.20.10.{10,20,21,22}; do \
+		valor="$$(sudo docker exec $(ZABBIX) zabbix_get -s "$$ip" -k agent.ping)" && \
+			[ "$$valor" = 1 ] || exit 1; \
+		echo "$$ip: Agent 2 respondeu $$valor"; \
+	done
+	@sudo docker exec $(ZABBIX) zabbix_get -s 172.20.10.20 -k 'web.page.get[127.0.0.1,basic_status,80]' | awk '/Active connections:/ { ok=1; print } END { exit !ok }'
+	@valor="$$(sudo docker exec $(ZABBIX) zabbix_get -s 172.20.10.22 -k 'pgsql.ping["unix:/var/run/postgresql/.s.PGSQL.5432","zbx_monitor","","postgres"]')" && \
+		[[ "$$valor" =~ ^1(\.0+)?$$ ]] || { echo "PostgreSQL: resposta inesperada: $$valor" >&2; exit 1; }
+	@echo "PostgreSQL: plugin respondeu 1"

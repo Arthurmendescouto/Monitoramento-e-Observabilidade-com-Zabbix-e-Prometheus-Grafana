@@ -1,2 +1,4 @@
 /clab-cafeplanalto/
 /.env
+/.env.zabbix
+/.zabbix-admin-password

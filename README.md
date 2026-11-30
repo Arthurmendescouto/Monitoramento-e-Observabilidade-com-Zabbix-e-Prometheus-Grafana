@@ -4,9 +4,9 @@ Laboratório de redes para uma torrefação fictícia com uma loja na matriz e c
 
 ## Subir e verificar
 
-O laboratório atual monta os dois roteadores Linux, as três LANs, o CoreDNS e a loja em três camadas. A API instrumentada grava os pedidos no PostgreSQL e o k6 gera tráfego a partir do nó `cliente-carga`.
+O laboratório atual monta os dois roteadores Linux, as três LANs, o CoreDNS, a loja em três camadas e o Zabbix na LAN Gerência. A API instrumentada grava os pedidos no PostgreSQL e o k6 gera tráfego a partir do nó `cliente-carga`.
 
-Use Ubuntu 24.04 com Docker Engine, Containerlab 0.79 ou superior, GNU Make e iproute2. Na primeira execução, crie um arquivo `.env` na raiz com os valores abaixo. Escolha uma senha exclusiva para o laboratório. O Git já ignora esse arquivo.
+Use Ubuntu 24.04 com Docker Engine, Containerlab 0.79 ou superior, GNU Make, Python 3 e iproute2. Na primeira execução, crie um arquivo `.env` na raiz com os valores abaixo. Escolha uma senha exclusiva para o laboratório. O Git já ignora esse arquivo.
 
 ```dotenv
 POSTGRES_DB=cafeplanalto
@@ -20,6 +20,8 @@ Execute na raiz do repositório:
 make up
 make check
 make check-app
+make check-zabbix
+make check-agentes
 ```
 
 No Windows, use um ambiente Linux (VM ou WSL2). Para o laboratório completo, o enunciado sugere 4 vCPU, 8 GB de RAM para a VM e 40 GB de disco. A primeira execução baixa as imagens e dependências.
@@ -63,7 +65,32 @@ caos() {
 2. Rode `caos '{"latencia_ms":0,"taxa_erro":0.2}'`, aguarde alguns segundos e procure respostas `500` com `"erro":"erro_simulado"`. A chance de falha é de 20% por requisição.
 3. Rode `caos '{"latencia_ms":0,"taxa_erro":0}'` e confirme a volta dos códigos `200` e `201`. O `/health` continua verificando o banco durante todo o ensaio.
 
-Guarde uma linha de log de cada condição e a saída do `make check-app`. O próximo checkpoint do enunciado é o Zabbix na LAN Gerência, com agentes, SNMP, ICMP, cenário web, dependências de triggers, mapa e notificação.
+Guarde uma linha de log de cada condição e a saída do `make check-app`.
+
+## Primeira validação do Zabbix (Z1, Z3, parte de Z4 e Z5)
+
+O `make up` gera os arquivos locais `.env.zabbix` e `.zabbix-admin-password` na primeira execução e reutiliza os mesmos arquivos nas seguintes. Eles guardam, respectivamente, as credenciais do banco do Zabbix e a senha de acesso como `Admin`. Mantenha-os na máquina junto com o volume `cafeplanalto-zabbix-pgdata`. A loja tem seu próprio banco e volume.
+
+Na primeira subida, espere o `make up` voltar ao prompt e mostrar `7 alvos cadastrados e cenário web preparado` antes de entrar no navegador. A mensagem de espera indica que o banco ainda está sendo preparado. Se você interromper com `Ctrl+C` e os contêineres já estiverem rodando, use `make configurar-zabbix` para retomar a configuração.
+
+1. No Ubuntu, rode `make check-zabbix`. A rota para `10.0.0.2` deve sair pela `eth1`, via `172.20.99.1`, com origem `172.20.99.10`. O ICMP deve responder nos dois roteadores e no cliente da filial. As consultas SNMP devem listar as interfaces dos roteadores.
+2. No navegador do Windows, abra `http://localhost:8080` e entre como `Admin`. Veja sua senha no Ubuntu com `cat .zabbix-admin-password`.
+3. Em **Data collection → Hosts**, encontre o grupo **Café Planalto**. Em **Monitoring → Latest data**, filtre pelo grupo e procure `ICMP ping`, `ICMP loss` e `ICMP response time`. Depois que a descoberta rodar, procure também `Interface eth1` em `r-matriz` e `r-filial`. Os itens mostram estado operacional, tráfego e erros. Se os itens das interfaces ainda não aparecerem, abra **Discovery** no host, selecione a regra **Network interfaces discovery** e clique **Execute now**.
+4. Em **Monitoring → Hosts**, abra **Web** no host `web` e selecione **Loja: catálogo e pedido**. O primeiro passo consulta o catálogo e espera `200` e `preco_centavos`. O segundo cria um pedido de teste e espera `201` e `total_centavos`. O cenário roda a cada minuto.
+
+ICMP responde «chego até lá?». SNMP responde «como está a porta por onde os dados passam?». O cenário web responde «consigo comprar?». Guarde um resultado de cada tipo. O alerta recebido no celular e o mapa de rede fazem parte do próximo checkpoint, junto com as dependências de triggers.
+
+Se a configuração automática tiver falhado durante a subida, consulte `sudo docker logs --tail 40 clab-cafeplanalto-zabbix-server` e `sudo docker logs --tail 40 clab-cafeplanalto-zabbix-web`. Com os serviços prontos, `make configurar-zabbix` pode retomar o cadastro. `make exportar-zabbix` exporta os templates usados para `configs/zabbix/templates/`.
+
+## Verificar o Agent 2 (Z2)
+
+O Agent 2 roda dentro de `dns`, `web`, `api` e `db`. O servidor do Zabbix consulta cada agente pela LAN Serviços, na porta TCP `10050`. Os quatro recebem o template Linux. O `web` também recebe o template Nginx, que lê `/basic_status` pela interface local. O `db` recebe o template PostgreSQL e usa o plugin do Agent 2 com o papel de leitura `zbx_monitor` pelo socket local. O `make up` prepara esse papel também em bancos de versões anteriores do laboratório.
+
+1. Após atualizar as imagens, execute `make check-agentes` no Ubuntu. Você deve ver quatro respostas `1`, o número de conexões ativas do Nginx e `PostgreSQL: plugin respondeu 1`.
+2. Abra **Monitoring → Latest data** no Zabbix e filtre por `dns`, `web`, `api` ou `db`. Procure `Zabbix agent ping` para confirmar o agente e `CPU utilization` para ver uma métrica do template Linux.
+3. No host `web`, procure `Connections active`. No host `db`, procure `Status` e confira o item de disponibilidade do PostgreSQL. Aguarde a primeira coleta e verifique se há um valor recente.
+
+Parte das métricas Linux, como a CPU total, vem do kernel compartilhado pelos contêineres no WSL. Para medir o consumo isolado de cada contêiner, o enunciado prevê o cAdvisor na etapa do Prometheus.
 
 ## Topologia atual
 
@@ -78,6 +105,9 @@ flowchart LR
     Servicos --- Web["web / loja · 172.20.10.20"]
     Servicos --- API["api · 172.20.10.21"]
     Servicos --- DB["db · 172.20.10.22"]
+    Gerencia --- ZServer["zabbix-server · 172.20.99.10"]
+    Gerencia --- ZWeb["zabbix-web · 172.20.99.11"]
+    Gerencia --- ZDB["zabbix-db · 172.20.99.12"]
 ```
 
 | Segmento | Rede | Gateway ou extremos |

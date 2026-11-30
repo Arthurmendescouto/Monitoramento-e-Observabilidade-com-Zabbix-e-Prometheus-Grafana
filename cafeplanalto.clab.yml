@@ -6,7 +6,7 @@ topology:
   nodes:
     r-matriz:
       kind: linux
-      image: cafeplanalto/rede:lab
+      image: cafeplanalto/roteador:lab
       sysctls:
         net.ipv4.ip_forward: "1"
       exec:
@@ -19,7 +19,7 @@ topology:
         - ip route replace 172.20.20.0/24 via 10.0.0.2 dev eth1
     r-filial:
       kind: linux
-      image: cafeplanalto/rede:lab
+      image: cafeplanalto/roteador:lab
       sysctls:
         net.ipv4.ip_forward: "1"
       exec:
@@ -83,7 +83,50 @@ topology:
         - ip route replace 172.20.0.0/16 via 172.20.10.1 dev eth1
         - ip route replace 10.0.0.0/30 via 172.20.10.1 dev eth1
 
-    
+    zabbix-db:
+      kind: linux
+      image: cafeplanalto/zabbix-db:lab
+      env-files:
+        - .env.zabbix
+      volumes:
+        - cafeplanalto-zabbix-pgdata:/var/lib/postgresql/data
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.12/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    zabbix-server:
+      kind: linux
+      image: cafeplanalto/zabbix-server:lab
+      cap-add: [NET_ADMIN]
+      env-files:
+        - .env.zabbix
+      env:
+        DB_SERVER_HOST: "172.20.99.12"
+      dns:
+        servers: [172.20.10.10]
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.10/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    zabbix-web:
+      kind: linux
+      image: cafeplanalto/zabbix-web:lab
+      cap-add: [NET_ADMIN]
+      env-files:
+        - .env.zabbix
+      env:
+        DB_SERVER_HOST: "172.20.99.12"
+        ZBX_SERVER_HOST: "172.20.99.10"
+        PHP_TZ: America/Sao_Paulo
+      ports:
+        - "127.0.0.1:8080:8080"
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.11/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
     cliente-carga:
       kind: linux
       image: cafeplanalto/cliente-carga:lab
@@ -104,3 +147,6 @@ topology:
     - endpoints: ["cliente-carga:eth1", "sw-filial:cp-fil-cli"]
     - endpoints: ["api:eth1", "sw-servicos:cp-srv-api"]
     - endpoints: ["db:eth1", "sw-servicos:cp-srv-db"]
+    - endpoints: ["zabbix-db:eth1", "sw-gerencia:cp-ger-db"]
+    - endpoints: ["zabbix-server:eth1", "sw-gerencia:cp-ger-zbx"]
+    - endpoints: ["zabbix-web:eth1", "sw-gerencia:cp-ger-web"]
