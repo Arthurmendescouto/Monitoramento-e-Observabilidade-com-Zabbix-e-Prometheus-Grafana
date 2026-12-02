@@ -1,0 +1,36 @@
+groups:
+  - name: cafeplanalto
+    rules:
+      - record: cafe:loja_disponivel:sonda
+        expr: max(probe_success{job="sonda-http"}) or vector(0)
+      - alert: SondaFilialIndisponivel
+        expr: up{job="blackbox-exporter"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Sonda da filial indisponível
+          description: Verifique a sonda e o caminho pela WAN.
+      - alert: LojaIndisponivel
+        expr: probe_success{job="sonda-http"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Loja indisponível para a filial
+      - alert: DnsIndisponivel
+        expr: probe_success{job="sonda-dns"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: Resolução DNS da loja falhou
+      - alert: ErrosNaApi
+        expr: sum(rate(http_requests_total{status=~"5..",rota=~"/produtos|/pedidos"}[2m])) / clamp_min(sum(rate(http_requests_total{rota=~"/produtos|/pedidos"}[2m])), 0.001) > 0.05
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Taxa de erros da loja acima de 5%
+      - alert: LatenciaAltaApi
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{rota=~"/produtos|/pedidos"}[2m]))) > 0.3
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: Latência p95 da API acima de 300 ms

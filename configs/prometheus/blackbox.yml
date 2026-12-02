@@ -1,0 +1,21 @@
+modules:
+  http_loja:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+  dns_loja:
+    prober: dns
+    timeout: 5s
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: loja.cafeplanalto.lab
+      query_type: A
+      validate_answer_rrs:
+        fail_if_not_matches_regexp: ['172[.]20[.]10[.]20']
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp:
+      preferred_ip_protocol: ip4

@@ -1,4 +1,6 @@
 SHELL := /bin/bash
+LAB_DOCKER_SOCKET ?= $(patsubst unix://%,%,$(DOCKER_HOST))
+export LAB_DOCKER_SOCKET
 TOPOLOGIA := cafeplanalto.clab.yml
 BRIDGES := sw-servicos sw-gerencia sw-filial
 CLIENTE := clab-cafeplanalto-cliente-carga
@@ -13,7 +15,7 @@ recuperar: OPCOES_DEPLOY := --reconfigure
 
 up recuperar: bridges
 	$(PROVISIONAR_ZABBIX) preparar
-	sudo containerlab deploy -t $(TOPOLOGIA) $(OPCOES_DEPLOY)
+	sudo --preserve-env=LAB_DOCKER_SOCKET,DOCKER_HOST,ALERTMANAGER_CONFIG containerlab deploy -t $(TOPOLOGIA) $(OPCOES_DEPLOY)
 	$(MAKE) configurar-zabbix
 
 build:
@@ -27,6 +29,13 @@ build:
 	sudo docker build -f imagens/Dockerfile --target zabbix-db -t cafeplanalto/zabbix-db:lab imagens
 	sudo docker build -f imagens/Dockerfile --target zabbix-server -t cafeplanalto/zabbix-server:lab imagens
 	sudo docker build -f imagens/Dockerfile --target zabbix-web -t cafeplanalto/zabbix-web:lab imagens
+	sudo docker build -f imagens/Dockerfile --target prometheus -t cafeplanalto/prometheus:lab imagens
+	sudo docker build -f imagens/Dockerfile --target sonda -t cafeplanalto/sonda:lab imagens
+	sudo docker build -f imagens/Dockerfile --target alertmanager -t cafeplanalto/alertmanager:lab imagens
+	sudo docker build -f imagens/Dockerfile --target loki -t cafeplanalto/loki:lab imagens
+	sudo docker build -f imagens/Dockerfile --target grafana -t cafeplanalto/grafana:lab imagens
+	sudo docker build -f imagens/Dockerfile --target alloy -t cafeplanalto/alloy:lab imagens
+	sudo docker build -f imagens/Dockerfile --target cadvisor -t cafeplanalto/cadvisor:lab imagens
 
 bridges:
 	@set -e; for bridge in $(BRIDGES); do \

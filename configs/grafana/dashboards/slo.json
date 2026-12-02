@@ -1,0 +1,99 @@
+{
+  "uid": "cafe-slo",
+  "title": "Café Planalto - SLOs (24 horas)",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Disponibilidade da filial — SLI (%)",
+      "description": "Meta: 99,5% em 24 horas. A ausência de amostras da sonda é tratada como falha.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "100 * avg_over_time(cafe:loja_disponivel:sonda{job=\"\"}[24h])",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Orçamento de indisponibilidade restante (%)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "100 * clamp_max(clamp_min((avg_over_time(cafe:loja_disponivel:sonda{job=\"\"}[24h]) - 0.995) / 0.005, 0), 1)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Requisições em até 300 ms — SLI (%)",
+      "description": "Meta: ao menos 95% das requisições da API em até 300 ms em 24 horas. A medição da API não inclui a WAN.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "100 * sum(increase(http_request_duration_seconds_bucket{le=\"0.3\",rota=~\"/produtos|/pedidos\"}[24h])) / sum(increase(http_request_duration_seconds_count{rota=~\"/produtos|/pedidos\"}[24h]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Orçamento de latência restante (%)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "100 * clamp_max(clamp_min((sum(increase(http_request_duration_seconds_bucket{le=\"0.3\",rota=~\"/produtos|/pedidos\"}[24h])) / sum(increase(http_request_duration_seconds_count{rota=~\"/produtos|/pedidos\"}[24h])) - 0.95) / 0.05, 0), 1)",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "uid": "cafe-logs",
+  "title": "Café Planalto - Logs da API",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Erros da API no período selecionado",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "{container=\"api\"} | json | status >= 500",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

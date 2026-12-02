@@ -1,0 +1,31 @@
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+}
+
+discovery.relabel "laboratorio" {
+  targets = discovery.docker.containers.targets
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex = "/clab-cafeplanalto-(.*)"
+    action = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex = "/clab-cafeplanalto-(.*)"
+    target_label = "container"
+    replacement = "$1"
+  }
+}
+
+loki.source.docker "laboratorio" {
+  host = "unix:///var/run/docker.sock"
+  targets = discovery.relabel.laboratorio.output
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://172.20.99.23:3100/loki/api/v1/push"
+  }
+}

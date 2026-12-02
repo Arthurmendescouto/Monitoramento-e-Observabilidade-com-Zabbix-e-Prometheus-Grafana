@@ -1,0 +1,11 @@
+global:
+  resolve_timeout: 2m
+route:
+  receiver: sem-canal
+  group_by: [alertname, ambiente]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+receivers:
+  # Substituir por um canal real antes da apresentação.
+  - name: sem-canal

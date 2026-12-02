@@ -38,6 +38,20 @@ Guarde a saída do teste para o relatório. Se o traceroute funcionar e o nome f
 
 Para encerrar o laboratório, use `make down`. As bridges locais ficam disponíveis para reutilização.
 
+## Prometheus, Grafana e logs
+
+O laboratório inclui Prometheus, Alertmanager, Grafana, Loki, Alloy, cAdvisor, node_exporter nos quatro servidores Linux, exporters de Nginx e PostgreSQL e blackbox exporter na filial. As coletas usam IPs das LANs, e as sondas da filial atravessam a WAN para acessar a matriz. Prometheus, Grafana e Loki têm volumes próprios para seus dados.
+
+Após `make up`, acesse Grafana em `http://localhost:3000` e Prometheus em `http://localhost:9090`. Os painéis e as fontes são provisionados a partir de `configs/grafana/`. Para WSL com Docker Engine em um socket diferente do padrão, informe `DOCKER_HOST` e `LAB_DOCKER_SOCKET` ao subir o laboratório; por exemplo, neste computador: `sudo env DOCKER_HOST=unix:///run/cafeplanalto-docker.sock LAB_DOCKER_SOCKET=/run/cafeplanalto-docker.sock make up`.
+
+O Alloy e o cAdvisor precisam do socket do Docker para descobrir contêineres. O caminho padrão é `/var/run/docker.sock`; esse acesso é privilegiado e deve ficar restrito ao laboratório. Os alertas estão configurados no Prometheus e agrupados no Alertmanager, mas o recebedor atual não envia mensagens externas: é necessário configurar um canal real antes da apresentação.
+
+Para configurar e-mail, execute no Ubuntu `python3 configs/alertmanager/configurar_email.py` e informe servidor SMTP, remetente, destinatário e usuário. Digite a senha de aplicativo ou SMTP somente no prompt oculto do programa, sem enviá-la pelo chat. O arquivo local de senha e a configuração gerada são ignorados pelo Git. Depois, inclua `ALERTMANAGER_CONFIG=local/email.yml` no ambiente do comando de subida ou recuperação, além dos parâmetros do Docker se necessários. O envio e a mensagem de resolução devem ser testados no canal real.
+
+O painel de SLOs apresenta uma janela inicial de 24 horas: 99,5% de sucesso da sonda HTTP e 95% das requisições da API em até 300 ms. O cálculo da latência mede a API e não inclui a WAN. O painel de erros oferece um link para os logs da API no mesmo período. As métricas de CPU do node_exporter representam o kernel compartilhado da VM; use o cAdvisor para acompanhar contêineres individualmente.
+
+Após reiniciar o WSL, `make recuperar` recria enlaces e rotas preservando os volumes; uma simples inicialização dos contêineres não recria os enlaces veth. Os detalhes de implementação e os itens pendentes estão em `docs/observabilidade-em-andamento.md`.
+
 Após reiniciar o WSL ou o Docker, pode acontecer de os contêineres aparecerem como ativos e só terem a interface `eth0`. Rode `make recuperar` no Ubuntu para recriar os enlaces do Containerlab com as imagens locais e os volumes nomeados da loja e do Zabbix.
 
 ## Verificar a aplicação (A2 e A3)

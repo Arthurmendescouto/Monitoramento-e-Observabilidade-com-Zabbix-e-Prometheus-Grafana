@@ -129,6 +129,98 @@ topology:
         - ip addr replace 172.20.99.11/24 dev eth1
         - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
         - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    prometheus:
+      kind: linux
+      image: cafeplanalto/prometheus:lab
+      volumes:
+        - cafeplanalto-prometheus:/prometheus
+      binds:
+        - configs/prometheus:/etc/prometheus:ro
+      ports:
+        - "127.0.0.1:9090:9090"
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.20/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    alertmanager:
+      kind: linux
+      image: cafeplanalto/alertmanager:lab
+      cmd: alertmanager --config.file=/etc/alertmanager/${ALERTMANAGER_CONFIG:-alertmanager.yml} --storage.path=/alertmanager --web.listen-address=:9093
+      binds:
+        - configs/alertmanager:/etc/alertmanager:ro
+      ports:
+        - "127.0.0.1:9093:9093"
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.21/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    grafana:
+      kind: linux
+      image: cafeplanalto/grafana:lab
+      volumes:
+        - cafeplanalto-grafana:/var/lib/grafana
+      binds:
+        - configs/grafana/provisioning:/etc/grafana/provisioning:ro
+        - configs/grafana/dashboards:/etc/grafana/dashboards:ro
+      ports:
+        - "127.0.0.1:3000:3000"
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.22/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    loki:
+      kind: linux
+      image: cafeplanalto/loki:lab
+      volumes:
+        - cafeplanalto-loki:/tmp/loki
+      binds:
+        - configs/loki/config.yml:/etc/loki/config.yml:ro
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.23/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    alloy:
+      kind: linux
+      image: cafeplanalto/alloy:lab
+      binds:
+        - configs/alloy/config.alloy:/etc/alloy/config.alloy:ro
+        - ${LAB_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.24/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    cadvisor:
+      kind: linux
+      image: cafeplanalto/cadvisor:lab
+      binds:
+        - /:/rootfs:ro
+        - /sys:/sys:ro
+        - /var/lib/docker:/var/lib/docker:ro
+        - /var/lib/containerd:/var/lib/containerd:ro
+        - /run/containerd/containerd.sock:/run/containerd/containerd.sock
+        - ${LAB_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.99.25/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+    sonda:
+      kind: linux
+      image: cafeplanalto/sonda:lab
+      dns:
+        servers: [172.20.10.10]
+      binds:
+        - configs/prometheus/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+      exec:
+        - ip link set eth1 up
+        - ip addr replace 172.20.20.30/24 dev eth1
+        - ip route replace 172.20.0.0/16 via 172.20.20.1 dev eth1
+        - ip route replace 10.0.0.0/30 via 172.20.20.1 dev eth1
     cliente-carga:
       kind: linux
       image: cafeplanalto/cliente-carga:lab
@@ -152,3 +244,10 @@ topology:
     - endpoints: ["zabbix-db:eth1", "sw-gerencia:cp-ger-db"]
     - endpoints: ["zabbix-server:eth1", "sw-gerencia:cp-ger-zbx"]
     - endpoints: ["zabbix-web:eth1", "sw-gerencia:cp-ger-web"]
+    - endpoints: ["prometheus:eth1", "sw-gerencia:cp-ger-prom"]
+    - endpoints: ["alertmanager:eth1", "sw-gerencia:cp-ger-alert"]
+    - endpoints: ["grafana:eth1", "sw-gerencia:cp-ger-graf"]
+    - endpoints: ["loki:eth1", "sw-gerencia:cp-ger-loki"]
+    - endpoints: ["alloy:eth1", "sw-gerencia:cp-ger-alloy"]
+    - endpoints: ["cadvisor:eth1", "sw-gerencia:cp-ger-cadv"]
+    - endpoints: ["sonda:eth1", "sw-filial:cp-fil-sonda"]
