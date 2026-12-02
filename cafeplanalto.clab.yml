@@ -48,6 +48,8 @@ topology:
     web:
       kind: linux
       image: cafeplanalto/web:lab
+      ports:
+        - "127.0.0.1:8081:80"
       binds:
         - loja/index.html:/usr/share/nginx/html/index.html:ro
         - configs/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro

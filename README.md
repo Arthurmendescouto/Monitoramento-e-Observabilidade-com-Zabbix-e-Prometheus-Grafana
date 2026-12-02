@@ -32,6 +32,8 @@ Na saída de `make check`, confira:
 2. O traceroute passa pelo roteador da filial (`172.20.20.1`) e pelo da matriz (`10.0.0.1`) antes de chegar a `172.20.10.20`.
 3. O DNS retorna `172.20.10.20` para `loja.cafeplanalto.lab` e a requisição HTTP retorna a página Café Planalto.
 
+Para abrir a loja no navegador do computador que executa o laboratório, acesse `http://localhost:8081`. A página consulta o catálogo real e o botão **Pedir café** registra um pedido no PostgreSQL. Esse acesso local serve para demonstração; a carga e as sondagens da filial devem usar `loja.cafeplanalto.lab` pela rede de dados e pela WAN.
+
 Guarde a saída do teste para o relatório. Se o traceroute funcionar e o nome falhar, confira o CoreDNS e se a consulta chega a `172.20.10.10`. Se o primeiro salto responder e o segundo falhar, confira o estado das interfaces WAN e as rotas dos dois roteadores.
 
 Para encerrar o laboratório, use `make down`. As bridges locais ficam disponíveis para reutilização.

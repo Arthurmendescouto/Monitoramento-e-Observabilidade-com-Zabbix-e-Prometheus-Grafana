@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 
 REQUISICOES = Counter(
@@ -134,6 +134,7 @@ async def configurar_caos(request: Request, alteracao: Caos):
 
 
 @app.exception_handler(psycopg.OperationalError)
+@app.exception_handler(PoolTimeout)
 def banco_indisponivel(request: Request, erro: psycopg.OperationalError):
     request.state.erro = f"postgresql:{type(erro).__name__}"
     return JSONResponse(
