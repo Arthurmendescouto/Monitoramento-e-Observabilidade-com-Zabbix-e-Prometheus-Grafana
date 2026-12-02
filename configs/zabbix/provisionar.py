@@ -37,7 +37,9 @@ ALVOS = {
 MACROS_SNMP = {
     COMUNIDADE: "cafeplanalto-lab",
     "{$NET.IF.IFNAME.NOT_MATCHES}": "^(lo|eth0)$",
+    '{$IFCONTROL:"eth1"}': "0",
 }
+NOME_CENARIO = "Loja: catálogo e pedido"
 MACROS_SERVICOS = {
     "web": {"{$NGINX.STUB_STATUS.HOST}": "127.0.0.1"},
     "db": {
@@ -166,7 +168,7 @@ def cadastrar_alvos(api):
         if snmp:
             interface["details"] = {"version": 2, "bulk": 1, "community": COMUNIDADE}
         ids_hosts[nome] = api.chamar("host.create", host)["hostids"][0]
-    return ids_hosts, ids_modelos
+    return ids_hosts, ids_modelos, grupo
 
 
 def vincular_modelos_e_macros(api, host, templates, macros):
@@ -184,7 +186,7 @@ def vincular_modelos_e_macros(api, host, templates, macros):
 
 
 def cadastrar_cenario(api, host):
-    nome = "Loja: catálogo e pedido"
+    nome = NOME_CENARIO
     cenarios = api.chamar("httptest.get", {"hostids": [host], "filter": {"name": nome}})
     if cenarios:
         return
@@ -206,6 +208,95 @@ def cadastrar_cenario(api, host):
     })
 
 
+def cadastrar_item(api, hostid, nome, chave, tipo, intervalo, **opcoes):
+    item = {"name": nome, "key_": chave, "type": tipo, "value_type": 3,
+            "delay": intervalo, **opcoes}
+    existentes = api.chamar("item.get", {
+        "hostids": [hostid], "filter": {"key_": chave}, "output": ["itemid", *item],
+    })
+    if not existentes:
+        api.chamar("item.create", {"hostid": hostid, **item})
+    elif any(str(valor) != str(existentes[0][campo]) for campo, valor in item.items()):
+        api.chamar("item.update", {"itemid": existentes[0]["itemid"], **item})
+
+
+def cadastrar_trigger(api, hostid, nome, expressao, prioridade, dependencias=()):
+    pais = [{"triggerid": pai} for pai in dependencias]
+    existentes = api.chamar("trigger.get", {
+        "hostids": [hostid], "filter": {"description": nome},
+        "output": ["triggerid", "expression", "priority"],
+        "expandExpression": True, "selectDependencies": ["triggerid"],
+    })
+    trigger = {"description": nome, "expression": expressao, "priority": prioridade}
+    if pais:
+        trigger["dependencies"] = pais
+    if not existentes:
+        return api.chamar("trigger.create", trigger)["triggerids"][0]
+    atual = existentes[0]
+    if (atual["expression"] != expressao or int(atual["priority"]) != prioridade
+            or {pai["triggerid"] for pai in atual["dependencies"]} != set(dependencias)):
+        api.chamar("trigger.update", {
+            **trigger, "triggerid": atual["triggerid"], "dependencies": pais,
+        })
+    return atual["triggerid"]
+
+
+def depender_da_wan(api, hostid, nomes, wan):
+    triggers = api.chamar("trigger.get", {
+        "hostids": [hostid], "filter": {"description": nomes},
+        "output": ["triggerid"], "selectDependencies": ["triggerid"],
+    })
+    for trigger in triggers:
+        pais = {pai["triggerid"] for pai in trigger["dependencies"]}
+        if wan not in pais:
+            api.chamar("trigger.update", {
+                "triggerid": trigger["triggerid"],
+                "dependencies": [{"triggerid": pai} for pai in sorted(pais | {wan})],
+            })
+
+
+def cadastrar_alertas(api, hosts):
+    # As verificações simples partem do Zabbix, mesmo que o serviço e seu agente parem juntos.
+    ping_wan = f"icmpping[{ALVOS['r-filial'][0]}]"
+    tcp_postgres = f"net.tcp.service[tcp,{ALVOS['db'][0]},5432]"
+    dns_loja = f"net.dns[{ALVOS['dns'][0]},loja.cafeplanalto.lab,A,1,2,udp]"
+    cadastrar_item(api, hosts["r-filial"], "WAN: ping do roteador da filial", ping_wan, 3, "15s")
+    cadastrar_item(api, hosts["db"], "PostgreSQL: porta TCP 5432", tcp_postgres, 3, "20s")
+    interface = api.chamar("hostinterface.get", {
+        "hostids": [hosts["web"]], "filter": {"type": 1, "main": 1}, "output": ["interfaceid"],
+    })[0]
+    cadastrar_item(api, hosts["web"], "DNS: resolução da loja", dns_loja, 0, "20s", **interface)
+
+    wan = cadastrar_trigger(
+        api, hosts["r-filial"], "WAN: roteador da filial inacessível",
+        f"count(/r-filial/{ping_wan},#2)=2 and max(/r-filial/{ping_wan},#2)=0", 4,
+    )
+    depender_da_wan(api, hosts["r-filial"], [
+        "Network Generic Device: Unavailable by ICMP ping",
+        "Network Generic Device: High ICMP ping loss",
+        "Network Generic Device: No SNMP data collection",
+    ], wan)
+    depender_da_wan(api, hosts["cliente-carga"], [
+        "ICMP Ping: Unavailable by ICMP ping",
+        "ICMP Ping: High ICMP ping loss",
+    ], wan)
+
+    banco = cadastrar_trigger(
+        api, hosts["db"], "PostgreSQL: porta do serviço indisponível",
+        f"count(/db/{tcp_postgres},#2)=2 and max(/db/{tcp_postgres},#2)=0", 4,
+    )
+    dns = cadastrar_trigger(
+        api, hosts["web"], "DNS: falha ao resolver o nome da loja",
+        f"count(/web/{dns_loja},#2)=2 and max(/web/{dns_loja},#2)=0", 3,
+    )
+    falha_web = f"web.test.fail[{NOME_CENARIO}]"
+    cadastrar_trigger(
+        api, hosts["web"], "Loja: catálogo ou pedido indisponível",
+        f"last(/web/{falha_web})>0", 4, (banco, dns),
+    )
+    return wan
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("acao", choices=("preparar", "configurar", "exportar"))
@@ -221,8 +312,12 @@ def main():
     print(f"API do Zabbix {versao} disponível. Configurando o acesso de Admin...", flush=True)
     api.autenticar(args.senha.read_text(encoding="utf-8").strip())
     try:
-        hosts, modelos = cadastrar_alvos(api)
+        from visualizacao import configurar_visualizacao
+
+        hosts, modelos, grupo = cadastrar_alvos(api)
         cadastrar_cenario(api, hosts["web"])
+        wan = cadastrar_alertas(api, hosts)
+        configurar_visualizacao(api, hosts, {nome: dados[0] for nome, dados in ALVOS.items()}, grupo, wan)
         if args.acao == "exportar":
             destino = RAIZ / "configs/zabbix/templates"
             destino.mkdir(parents=True, exist_ok=True)
@@ -233,7 +328,8 @@ def main():
                 (destino / arquivo).write_text(exportacao, encoding="utf-8", newline="\n")
     finally:
         api.chamar("user.logout", [])
-    print(f"Zabbix {versao}: {len(hosts)} alvos cadastrados e cenário web preparado.")
+    print(f"Zabbix {versao}: {len(hosts)} alvos cadastrados, cenário web e alertas preparados.")
+    print("Mapa de rede e painel de infraestrutura preparados.")
 
 
 if __name__ == "__main__":

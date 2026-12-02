@@ -4,13 +4,16 @@ BRIDGES := sw-servicos sw-gerencia sw-filial
 CLIENTE := clab-cafeplanalto-cliente-carga
 ZABBIX := clab-cafeplanalto-zabbix-server
 DB_LOJA := clab-cafeplanalto-db
-PROVISIONAR_ZABBIX := python3 configs/zabbix/provisionar.py
+PROVISIONAR_ZABBIX := python3 -B configs/zabbix/provisionar.py
 
-.PHONY: up build bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
+.PHONY: up recuperar build bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
 
-up: build bridges
+up: build
+recuperar: OPCOES_DEPLOY := --reconfigure
+
+up recuperar: bridges
 	$(PROVISIONAR_ZABBIX) preparar
-	sudo containerlab deploy -t $(TOPOLOGIA)
+	sudo containerlab deploy -t $(TOPOLOGIA) $(OPCOES_DEPLOY)
 	$(MAKE) configurar-zabbix
 
 build:

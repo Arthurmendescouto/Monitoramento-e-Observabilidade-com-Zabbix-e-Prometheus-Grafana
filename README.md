@@ -38,6 +38,8 @@ Guarde a saída do teste para o relatório. Se o traceroute funcionar e o nome f
 
 Para encerrar o laboratório, use `make down`. As bridges locais ficam disponíveis para reutilização.
 
+Após reiniciar o WSL ou o Docker, pode acontecer de os contêineres aparecerem como ativos e só terem a interface `eth0`. Rode `make recuperar` no Ubuntu para recriar os enlaces do Containerlab com as imagens locais e os volumes nomeados da loja e do Zabbix.
+
 ## Verificar a aplicação (A2 e A3)
 
 O `make check-app` verifica a saúde, o catálogo e a presença das cinco métricas obrigatórias. O k6 abre 8 consultas ao catálogo e 2 pedidos por segundo, via `loja.cafeplanalto.lab`. Ele registra um resumo a cada janela de dois minutos. Como os pedidos de teste são gravados no PostgreSQL, encerre o laboratório com `make down` depois do ensaio.
@@ -73,14 +75,14 @@ Guarde uma linha de log de cada condição e a saída do `make check-app`.
 
 O `make up` gera os arquivos locais `.env.zabbix` e `.zabbix-admin-password` na primeira execução e reutiliza os mesmos arquivos nas seguintes. Eles guardam, respectivamente, as credenciais do banco do Zabbix e a senha de acesso como `Admin`. Mantenha-os na máquina junto com o volume `cafeplanalto-zabbix-pgdata`. A loja tem seu próprio banco e volume.
 
-Na primeira subida, espere o `make up` voltar ao prompt e mostrar `7 alvos cadastrados e cenário web preparado` antes de entrar no navegador. A mensagem de espera indica que o banco ainda está sendo preparado. Se você interromper com `Ctrl+C` e os contêineres já estiverem rodando, use `make configurar-zabbix` para retomar a configuração.
+Na primeira subida, espere o `make up` voltar ao prompt e mostrar `7 alvos cadastrados, cenário web e alertas preparados` antes de entrar no navegador. A mensagem de espera indica que o banco ainda está sendo preparado. Se você interromper com `Ctrl+C` e os contêineres já estiverem rodando, use `make configurar-zabbix` para retomar a configuração.
 
 1. No Ubuntu, rode `make check-zabbix`. A rota para `10.0.0.2` deve sair pela `eth1`, via `172.20.99.1`, com origem `172.20.99.10`. O ICMP deve responder nos dois roteadores e no cliente da filial. As consultas SNMP devem listar as interfaces dos roteadores.
 2. No navegador do Windows, abra `http://localhost:8080` e entre como `Admin`. Veja sua senha no Ubuntu com `cat .zabbix-admin-password`.
 3. Em **Data collection → Hosts**, encontre o grupo **Café Planalto**. Em **Monitoring → Latest data**, filtre pelo grupo e procure `ICMP ping`, `ICMP loss` e `ICMP response time`. Depois que a descoberta rodar, procure também `Interface eth1` em `r-matriz` e `r-filial`. Os itens mostram estado operacional, tráfego e erros. Se os itens das interfaces ainda não aparecerem, abra **Discovery** no host, selecione a regra **Network interfaces discovery** e clique **Execute now**.
 4. Em **Monitoring → Hosts**, abra **Web** no host `web` e selecione **Loja: catálogo e pedido**. O primeiro passo consulta o catálogo e espera `200` e `preco_centavos`. O segundo cria um pedido de teste e espera `201` e `total_centavos`. O cenário roda a cada minuto.
 
-ICMP responde «chego até lá?». SNMP responde «como está a porta por onde os dados passam?». O cenário web responde «consigo comprar?». Guarde um resultado de cada tipo. O alerta recebido no celular e o mapa de rede fazem parte do próximo checkpoint, junto com as dependências de triggers.
+ICMP responde «chego até lá?». SNMP responde «como está a porta por onde os dados passam?». O cenário web responde «consigo comprar?». Guarde um resultado de cada tipo. O alerta recebido no celular e o mapa de rede fazem parte do próximo checkpoint.
 
 Se a configuração automática tiver falhado durante a subida, consulte `sudo docker logs --tail 40 clab-cafeplanalto-zabbix-server` e `sudo docker logs --tail 40 clab-cafeplanalto-zabbix-web`. Com os serviços prontos, `make configurar-zabbix` pode retomar o cadastro. `make exportar-zabbix` exporta os templates usados para `configs/zabbix/templates/`.
 
@@ -93,6 +95,45 @@ O Agent 2 roda dentro de `dns`, `web`, `api` e `db`. O servidor do Zabbix consul
 3. No host `web`, procure `Connections active`. No host `db`, procure `Status` e confira o item de disponibilidade do PostgreSQL. Aguarde a primeira coleta e verifique se há um valor recente.
 
 Parte das métricas Linux, como a CPU total, vem do kernel compartilhado pelos contêineres no WSL. Para medir o consumo isolado de cada contêiner, o enunciado prevê o cAdvisor na etapa do Prometheus.
+
+## Verificar os alertas (Z6)
+
+Com os serviços e os agentes em execução no Ubuntu, rode `make configurar-zabbix` para aplicar os alertas. No Zabbix, abra **Monitoring → Problems** e filtre pelo grupo **Café Planalto**.
+
+| Situação | O que o Zabbix verifica |
+| --- | --- |
+| WAN indisponível | Dois pings consecutivos sem resposta no IP WAN do roteador da filial. Os avisos de indisponibilidade da filial dependem desse alerta. O estado da interface continua visível via SNMP. |
+| Cliente da filial fora com a WAN acessível | O alerta ICMP do `cliente-carga` pode disparar por conta própria. |
+| PostgreSQL parado | O servidor do Zabbix testa a porta `5432` pela rede de dados. A checagem funciona quando o banco e o agente param juntos. |
+| Falha de DNS ou da loja | O agente do `web` testa a resolução do nome da loja. O cenário web testa o catálogo e o pedido. O alerta do cenário depende dos alertas de DNS e PostgreSQL. |
+| CPU alta | O template Linux acompanha o uso de CPU e gera seu alerta quando o limite configurado se mantém por cinco minutos. |
+
+Para conferir a dependência, abra **Data collection → Hosts**, clique em **Triggers** na linha de `cliente-carga` e abra o alerta de indisponibilidade por ICMP. Na aba **Dependencies**, procure **WAN: roteador da filial inacessível**.
+
+## Mapa e painel de infraestrutura (Z7 e Z8)
+
+O `make configurar-zabbix` cria o mapa **Rede Café Planalto** e o painel **Infraestrutura Café Planalto**. Abra o primeiro em **Monitoring → Maps** e o segundo em **Dashboards**. No mapa, a linha da WAN usa o alerta do enlace para mudar de verde para vermelho. Os rótulos da WAN e das três LANs mostram o tráfego de entrada e saída medido por SNMP nas portas de cada roteador. O painel reúne o mapa, o gráfico da WAN e os problemas do grupo **Café Planalto**.
+
+Para ensaiar a queda, deixe o painel aberto. No Ubuntu, execute este comando para desligar **somente a interface WAN do roteador da filial** e religá-la depois de três minutos e vinte segundos. A janela permite que o Zabbix faça as três verificações ICMP do cliente da filial. O `trap` religa a interface mesmo se você interromper o comando.
+
+```bash
+sudo bash -c '
+  set -e
+  roteador=clab-cafeplanalto-r-filial
+  restaurar_wan() {
+    docker exec "$roteador" ip link set eth1 up
+    docker exec "$roteador" ip route replace 172.20.10.0/24 via 10.0.0.1 dev eth1
+    docker exec "$roteador" ip route replace 172.20.99.0/24 via 10.0.0.1 dev eth1
+    docker exec clab-cafeplanalto-r-matriz ip route replace 172.20.20.0/24 via 10.0.0.2 dev eth1
+  }
+  trap restaurar_wan EXIT
+  trap "exit 130" INT TERM
+  docker exec "$roteador" ip link set eth1 down
+  sleep 200
+'
+```
+
+Durante a queda, procure **WAN: roteador da filial inacessível** em **Monitoring → Problems**. A matriz pode continuar servindo a loja localmente enquanto a filial perde o acesso. Depois da recuperação, confirme que o alerta fechou e rode `make check` para repetir o acesso à loja pela filial.
 
 ## Topologia atual
 
