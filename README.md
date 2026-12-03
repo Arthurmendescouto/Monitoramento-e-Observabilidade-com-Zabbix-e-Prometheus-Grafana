@@ -6,7 +6,7 @@ Laboratório de redes para uma torrefação fictícia com uma loja na matriz e c
 
 Arthur Mendes Couto e Filipe Alves Sousa Júlio
 
-[Relatório técnico em PDF](output/pdf/Relatorio_Cafe_Planalto.pdf) · [Resultados dos ensaios](evidencias/ensaio-integrado.json) · [Entrega no Classroom](#entrega-no-classroom)
+[Relatório técnico em PDF](output/pdf/Relatorio_Cafe_Planalto.pdf) · [Resultados dos ensaios](evidencias/ensaio-integrado.json)
 
 ## Subir e verificar
 
@@ -227,7 +227,3 @@ As rotas conectadas /24 têm preferência sobre a rota agregada /16. Assim, o ho
 | [`configs/loki/`](configs/loki/) e [`configs/alloy/`](configs/alloy/) | Armazenamento e coleta de logs |
 | [`tests/`](tests/) e [`evidencias/`](evidencias/) | Scripts e resultados dos sete cenários do catálogo |
 | [`output/pdf/`](output/pdf/) | Relatório técnico final |
-
-## Entrega no Classroom
-
-Na tarefa da disciplina, anexe o arquivo [Relatorio_Cafe_Planalto.pdf](output/pdf/Relatorio_Cafe_Planalto.pdf) e adicione o [link do repositório GitHub](https://github.com/Arthurmendescouto/Monitoramento-e-Observabilidade-com-Zabbix-e-Prometheus-Grafana). Confira se o professor tem acesso ao repositório e se o PDF anexado abre antes de clicar em **Entregar**.
