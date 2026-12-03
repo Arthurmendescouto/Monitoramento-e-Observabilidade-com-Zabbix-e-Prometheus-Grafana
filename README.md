@@ -149,6 +149,22 @@ sudo bash -c '
 
 Durante a queda, procure **WAN: roteador da filial inacessível** em **Monitoring → Problems**. A matriz pode continuar servindo a loja localmente enquanto a filial perde o acesso. Depois da recuperação, confirme que o alerta fechou e rode `make check` para repetir o acesso à loja pela filial.
 
+## Notificação por e-mail (Z8)
+
+O `make configurar-zabbix` cria o canal **E-mail Café Planalto** e a ação **Café Planalto - problemas por e-mail**. Ambos começam desativados. A ação acompanha os alertas de severidade **Warning** ou superior do grupo **Café Planalto** e envia mensagens na abertura e na recuperação.
+
+1. No Zabbix, abra **Alerts → Media types → E-mail Café Planalto**. Configure a conta que vai **enviar** os avisos. Use os dados SMTP do seu provedor e mantenha a verificação do certificado ativada. O SMTP é o serviço que o Zabbix usa para enviar o e-mail.
+2. Se usar Gmail com uma conta que permite senha de app, selecione **Gmail**, informe o endereço remetente e use uma [senha de app do Google](https://support.google.com/accounts/answer/185833?hl=pt-BR), disponível com a verificação em duas etapas. Digite a senha de app no próprio Zabbix. Para outros provedores, use as configurações e o método de autenticação indicados pelo provedor.
+3. Marque **Enabled**, clique em **Update** e volte à lista de **Media types**. Na linha **E-mail Café Planalto**, clique em **Test**, preencha **Send to** com o endereço que vai **receber** os alertas e envie. Abra a caixa de entrada no celular e confira também o spam se a mensagem não aparecer.
+4. Vá a **Users → Users → Admin → Media → Add**. Em **Type**, escolha **E-mail Café Planalto**. Preencha **Send to** com o endereço que recebeu o teste. Mantenha o horário padrão `1-7,00:00-24:00` e as severidades selecionadas. Clique em **Add** e depois em **Update** para salvar o usuário.
+5. Vá a **Alerts → Actions → Trigger actions** e habilite **Café Planalto - problemas por e-mail**. Repita o ensaio da WAN acima. No celular, confira as mensagens com **Problema** e **Resolvido**. No Zabbix, verifique o registro em **Reports → Action log**.
+
+## Primeira coleta no Prometheus (P1)
+
+O Prometheus fica em `172.20.99.20`, na LAN de Gerência. A cada 15 segundos ele lê `/metrics` da API em `172.20.10.21:8000`. A consulta vai pela interface `eth1` e pelo roteador da matriz.
+
+Em uma instalação nova, `make up` inclui o Prometheus. Se o laboratório já estava rodando antes dessa etapa, execute `make build-prometheus` e depois `make recuperar` no Ubuntu para incluir o nó. Abra `http://127.0.0.1:9090/targets` no Windows e procure `loja-api` com estado **UP**. Na tela de consulta do Prometheus, `up{job="loja-api"}` deve retornar `1`, indicando que a última coleta funcionou.
+
 ## Topologia atual
 
 ```mermaid
@@ -165,6 +181,7 @@ flowchart LR
     Gerencia --- ZServer["zabbix-server · 172.20.99.10"]
     Gerencia --- ZWeb["zabbix-web · 172.20.99.11"]
     Gerencia --- ZDB["zabbix-db · 172.20.99.12"]
+    Gerencia --- Prometheus["prometheus · 172.20.99.20"]
 ```
 
 | Segmento | Rede | Gateway ou extremos |

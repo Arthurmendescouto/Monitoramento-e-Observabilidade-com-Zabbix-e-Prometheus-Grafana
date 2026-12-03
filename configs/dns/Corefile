@@ -13,3 +13,8 @@ cafeplanalto.lab:53 {
         172.20.99.12 zabbix-db.cafeplanalto.lab
     }
 }
+
+.:53 {
+    errors
+    forward . /etc/resolv.conf
+}

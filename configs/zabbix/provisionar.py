@@ -312,12 +312,14 @@ def main():
     print(f"API do Zabbix {versao} disponível. Configurando o acesso de Admin...", flush=True)
     api.autenticar(args.senha.read_text(encoding="utf-8").strip())
     try:
+        from notificacoes import configurar_notificacoes
         from visualizacao import configurar_visualizacao
 
         hosts, modelos, grupo = cadastrar_alvos(api)
         cadastrar_cenario(api, hosts["web"])
         wan = cadastrar_alertas(api, hosts)
         configurar_visualizacao(api, hosts, {nome: dados[0] for nome, dados in ALVOS.items()}, grupo, wan)
+        configurar_notificacoes(api, grupo)
         if args.acao == "exportar":
             destino = RAIZ / "configs/zabbix/templates"
             destino.mkdir(parents=True, exist_ok=True)
@@ -330,6 +332,7 @@ def main():
         api.chamar("user.logout", [])
     print(f"Zabbix {versao}: {len(hosts)} alvos cadastrados, cenário web e alertas preparados.")
     print("Mapa de rede e painel de infraestrutura preparados.")
+    print("Canal de e-mail e ação de notificação preparados.")
 
 
 if __name__ == "__main__":

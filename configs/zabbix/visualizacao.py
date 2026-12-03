@@ -19,11 +19,13 @@ ELEMENTOS = {
     "zabbix-server": ("Server", 464, 388, "zabbix-server\n172.20.99.10"),
     "zabbix-web": ("Server", 586, 388, "zabbix-web\n172.20.99.11"),
     "zabbix-db": ("Server", 710, 388, "zabbix-db\n172.20.99.12"),
+    "prometheus": ("Server", 810, 388, "prometheus\n172.20.99.20"),
     "cliente-carga": ("Workstation", 915, 388, ""),
 }
 ENLACES = (
     ("servicos", "dns"), ("servicos", "web"), ("servicos", "api"), ("servicos", "db"),
     ("gerencia", "zabbix-server"), ("gerencia", "zabbix-web"), ("gerencia", "zabbix-db"),
+    ("gerencia", "prometheus"),
     ("filial", "cliente-carga"),
 )
 ENLACES_MEDIDOS = (
@@ -68,10 +70,12 @@ def criar_medicoes(api, host, segmento, nome, porta):
 def criar_mapa(api, hosts, enderecos, trigger_wan):
     existente = api.chamar("map.get", {
         "filter": {"name": NOME_MAPA}, "output": ["sysmapid"], "selectLinks": ["label"],
+        "selectSelements": ["label"],
     })
     if existente:
         rotulos = {link["label"].split("\n", 1)[0] for link in existente[0]["links"]}
-        if all(nome in rotulos for _, nome, _, _, _ in ENLACES_MEDIDOS):
+        nos = {elemento["label"].split("\n", 1)[0] for elemento in existente[0]["selements"]}
+        if ELEMENTOS.keys() <= nos and all(nome in rotulos for _, nome, _, _, _ in ENLACES_MEDIDOS):
             return existente[0]["sysmapid"]
 
     imagens = api.chamar("image.get", {

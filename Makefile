@@ -8,7 +8,7 @@ ZABBIX := clab-cafeplanalto-zabbix-server
 DB_LOJA := clab-cafeplanalto-db
 PROVISIONAR_ZABBIX := python3 -B configs/zabbix/provisionar.py
 
-.PHONY: up recuperar build bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
+.PHONY: up recuperar build build-prometheus bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
 
 up: build
 recuperar: OPCOES_DEPLOY := --reconfigure
@@ -18,7 +18,7 @@ up recuperar: bridges
 	sudo --preserve-env=LAB_DOCKER_SOCKET,DOCKER_HOST,ALERTMANAGER_CONFIG containerlab deploy -t $(TOPOLOGIA) $(OPCOES_DEPLOY)
 	$(MAKE) configurar-zabbix
 
-build:
+build: build-prometheus
 	sudo docker build -f imagens/Dockerfile --target rede -t cafeplanalto/rede:lab imagens
 	sudo docker build -f imagens/Dockerfile --target dns -t cafeplanalto/dns:lab imagens
 	sudo docker build -f imagens/Dockerfile --target web -t cafeplanalto/web:lab imagens
@@ -36,6 +36,9 @@ build:
 	sudo docker build -f imagens/Dockerfile --target grafana -t cafeplanalto/grafana:lab imagens
 	sudo docker build -f imagens/Dockerfile --target alloy -t cafeplanalto/alloy:lab imagens
 	sudo docker build -f imagens/Dockerfile --target cadvisor -t cafeplanalto/cadvisor:lab imagens
+
+build-prometheus:
+	sudo docker build -f imagens/Dockerfile --target prometheus -t cafeplanalto/prometheus:lab imagens
 
 bridges:
 	@set -e; for bridge in $(BRIDGES); do \

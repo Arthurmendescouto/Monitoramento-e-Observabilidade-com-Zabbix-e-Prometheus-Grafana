@@ -2,4 +2,9 @@
 /.env
 /.env.zabbix
 /.zabbix-admin-password
+<<<<<<< HEAD
 /configs/alertmanager/local/
+=======
+/senha
+/senha.txt
+>>>>>>> 7c589f1 (feat: email no zabbix funcionando)

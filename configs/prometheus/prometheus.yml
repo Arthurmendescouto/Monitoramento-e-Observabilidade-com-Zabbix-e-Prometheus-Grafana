@@ -1,5 +1,6 @@
 global:
   scrape_interval: 15s
+<<<<<<< HEAD
   evaluation_interval: 15s
   external_labels:
     ambiente: cafeplanalto
@@ -70,3 +71,11 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: '172.20.20.30:9115'
+=======
+
+scrape_configs:
+  - job_name: loja-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['172.20.10.21:8000']
+>>>>>>> 7c589f1 (feat: email no zabbix funcionando)

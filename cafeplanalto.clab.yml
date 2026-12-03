@@ -132,17 +132,27 @@ topology:
     prometheus:
       kind: linux
       image: cafeplanalto/prometheus:lab
+<<<<<<< HEAD
       volumes:
         - cafeplanalto-prometheus:/prometheus
       binds:
         - configs/prometheus:/etc/prometheus:ro
       ports:
         - "127.0.0.1:9090:9090"
+=======
+      ports:
+        - "127.0.0.1:9090:9090"
+      binds:
+        - configs/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      volumes:
+        - cafeplanalto-prometheus:/prometheus
+>>>>>>> 7c589f1 (feat: email no zabbix funcionando)
       exec:
         - ip link set eth1 up
         - ip addr replace 172.20.99.20/24 dev eth1
         - ip route replace 172.20.0.0/16 via 172.20.99.1 dev eth1
         - ip route replace 10.0.0.0/30 via 172.20.99.1 dev eth1
+<<<<<<< HEAD
     alertmanager:
       kind: linux
       image: cafeplanalto/alertmanager:lab
@@ -221,6 +231,8 @@ topology:
         - ip addr replace 172.20.20.30/24 dev eth1
         - ip route replace 172.20.0.0/16 via 172.20.20.1 dev eth1
         - ip route replace 10.0.0.0/30 via 172.20.20.1 dev eth1
+=======
+>>>>>>> 7c589f1 (feat: email no zabbix funcionando)
     cliente-carga:
       kind: linux
       image: cafeplanalto/cliente-carga:lab
@@ -245,9 +257,12 @@ topology:
     - endpoints: ["zabbix-server:eth1", "sw-gerencia:cp-ger-zbx"]
     - endpoints: ["zabbix-web:eth1", "sw-gerencia:cp-ger-web"]
     - endpoints: ["prometheus:eth1", "sw-gerencia:cp-ger-prom"]
+<<<<<<< HEAD
     - endpoints: ["alertmanager:eth1", "sw-gerencia:cp-ger-alert"]
     - endpoints: ["grafana:eth1", "sw-gerencia:cp-ger-graf"]
     - endpoints: ["loki:eth1", "sw-gerencia:cp-ger-loki"]
     - endpoints: ["alloy:eth1", "sw-gerencia:cp-ger-alloy"]
     - endpoints: ["cadvisor:eth1", "sw-gerencia:cp-ger-cadv"]
     - endpoints: ["sonda:eth1", "sw-filial:cp-fil-sonda"]
+=======
+>>>>>>> 7c589f1 (feat: email no zabbix funcionando)
