@@ -10,7 +10,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from yaml import safe_load
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,16 +42,17 @@ styles.add(ParagraphStyle(name='CellLab',fontName='ArialLab',fontSize=8.3,leadin
 styles.add(ParagraphStyle(name='CellHeadLab',fontName='ArialLabBold',fontSize=8.3,leading=11,textColor=colors.white))
 
 def p(text, style='TextoLab'): return Paragraph(text,styles[style])
-def tabela(linhas, larguras):
+def tabela(linhas, larguras, largura_util=165 * mm, fonte=8.3, espaco=6):
     conteudo=[]
     for n,linha in enumerate(linhas):
-        conteudo.append([p(html.escape(str(x)),'CellHeadLab' if n==0 else 'CellLab') for x in linha])
-    largura_util = 165 * mm
+        estilo = ParagraphStyle('Celula', parent=styles['CellHeadLab' if n == 0 else 'CellLab'],
+                                fontSize=fonte, leading=fonte + 2)
+        conteudo.append([Paragraph(html.escape(str(x)), estilo) for x in linha])
     t=Table(conteudo,colWidths=[largura_util * coluna / sum(larguras) for coluna in larguras],repeatRows=1,hAlign='LEFT')
-    t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),VERDE),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,CLARO]),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),6),('LINEBELOW',(0,0),(-1,0),.5,DOURADO)]))
+    t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),VERDE),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,CLARO]),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),espaco),('TOPPADDING',(0,0),(-1,-1),espaco),('LINEBELOW',(0,0),(-1,0),.5,DOURADO)]))
     return t
 def rodape(canvas,doc):
-    canvas.saveState(); w,h=doc.pagesize
+    canvas.saveState(); w,h=doc.pageTemplate.pagesize
     canvas.setStrokeColor(colors.HexColor('#d8e2da')); canvas.line(20*mm,16*mm,w-20*mm,16*mm)
     canvas.setFont('ArialLab',8); canvas.setFillColor(CINZA)
     canvas.drawString(20*mm,11*mm,'Café Planalto | Projeto e Administração de Redes')
@@ -71,11 +72,11 @@ def caixa_diagrama():
         fonte = 'ArialLabBold' if negrito else 'ArialLab'
         d.add(String(x, y, texto, fontName=fonte, fontSize=tamanho, fillColor=VERDE, textAnchor=ancora))
 
-    def enlace(x1, y1, x2, y2):
-        d.add(Line(x1, y1, x2, y2, strokeColor=VERDE, strokeWidth=0.8))
+    def enlace(x1, y1, x2, y2, cor=VERDE, espessura=1.1):
+        d.add(Line(x1, y1, x2, y2, strokeColor=cor, strokeWidth=espessura))
 
-    def caixa(x, y, largura, altura):
-        d.add(Rect(x, y, largura, altura, rx=5, ry=5, fillColor=CLARO, strokeColor=VERDE, strokeWidth=0.6))
+    def caixa(x, y, largura, altura, fundo=CLARO, borda=VERDE):
+        d.add(Rect(x, y, largura, altura, rx=5, ry=5, fillColor=fundo, strokeColor=borda, strokeWidth=0.8))
 
     caixa(0, 488, 106, 45)
     caixa(359, 488, 106, 45)
@@ -83,16 +84,19 @@ def caixa_diagrama():
     legenda(8, 500, f"eth1 · {enderecos['r-filial:eth1']}")
     legenda(367, 517, 'r-matriz', 11, True)
     legenda(367, 500, f"eth1 · {enderecos['r-matriz:eth1']}")
-    enlace(106, 507, 359, 507)
-    legenda(232, 516, 'WAN 10.0.0.0/30', 9, True, 'middle')
+    enlace(106, 507, 359, 507, DOURADO, 2.4)
+    legenda(232, 520, 'WAN · 10.0.0.0/30', 11, True, 'middle')
     enlace(73.5, 488, 73.5, 462)
     enlace(381, 488, 381, 476)
     enlace(381, 476, 232.5, 476)
     enlace(232.5, 476, 232.5, 462)
     enlace(391.5, 488, 391.5, 462)
 
-    segmentos = [('sw-filial', 'LAN Filial', 0), ('sw-servicos', 'LAN Serviços', 159), ('sw-gerencia', 'LAN Gerência', 318)]
-    for switch, titulo, x in segmentos:
+    segmentos = [('sw-filial', 'LAN Filial', 0, '#e8f2fa', '#285779'),
+                 ('sw-servicos', 'LAN Serviços', 159, '#f8eedc', '#88632c'),
+                 ('sw-gerencia', 'LAN Gerência', 318, '#edf3ef', '#204334')]
+    for switch, titulo, x, fundo, borda in segmentos:
+        cor = colors.HexColor(borda)
         portas = []
         for link in rede['links']:
             a, b = link['endpoints']
@@ -103,17 +107,17 @@ def caixa_diagrama():
         gateway, *hosts = portas
         ip_gateway = enderecos[gateway[0]]
         subrede = ip_gateway.rsplit('.', 1)[0] + '.0/24'
-        caixa(x, 382, 147, 54)
-        legenda(x + 8, 422, titulo, 10.5, True)
+        caixa(x, 382, 147, 54, colors.HexColor(fundo), cor)
+        legenda(x + 8, 421, titulo, 12, True)
         legenda(x + 8, 407, f'{switch} · {subrede}', 8.5)
         legenda(x + 8, 392, f'Porta do switch: {gateway[1]}', 8.5)
-        legenda(x + 73.5, 451, f'{gateway[0]} · {ip_gateway}', 8.1, ancora='middle')
-        enlace(x + 73.5, 444, x + 73.5, 436)
+        legenda(x + 73.5, 451, f'{gateway[0]} · {ip_gateway}', 8.3, True, 'middle')
+        enlace(x + 73.5, 444, x + 73.5, 436, cor)
         y = 361
-        enlace(x + 9, 382, x + 9, y - 36 * (len(hosts) - 1))
+        enlace(x + 9, 382, x + 9, y - 36 * (len(hosts) - 1), cor)
         for ponta, porta_switch in hosts:
             nome, interface = ponta.split(':')
-            enlace(x + 9, y, x + 20, y)
+            enlace(x + 9, y, x + 20, y, cor)
             legenda(x + 23, y, f'{nome} · {interface}', 9, True)
             legenda(x + 23, y - 11, enderecos[ponta], 8.5)
             legenda(x + 23, y - 22, f'Switch: {porta_switch}', 8.5)
@@ -126,10 +130,49 @@ def caixa_diagrama():
     return d
 
 SAIDA.parent.mkdir(parents=True,exist_ok=True)
-doc=SimpleDocTemplate(str(SAIDA),pagesize=(210*mm,297*mm),rightMargin=20*mm,leftMargin=20*mm,topMargin=18*mm,bottomMargin=22*mm,title='Relatório Café Planalto',author='Arthur Mendes Couto e Filipe Alves Sousa Júlio')
+retrato = (210 * mm, 297 * mm)
+doc = BaseDocTemplate(str(SAIDA), pagesize=retrato, title='Relatório Café Planalto',
+                      author='Arthur Mendes Couto e Filipe Alves Sousa Júlio')
+largura, altura = retrato
+area = Frame(20 * mm, 22 * mm, largura - 40 * mm, altura - 40 * mm)
+doc.addPageTemplates(PageTemplate(id='Retrato', frames=[area], onPage=rodape, pagesize=retrato))
 story=[]
 story += [p('INSTITUTO FEDERAL DA BAHIA · VITÓRIA DA CONQUISTA','PequenoLab'), Spacer(1,22*mm), p('Monitoramento e observabilidade da Café Planalto','TituloLab'),p('Trabalho prático · Projeto e Administração de Redes','SecaoLab'),Spacer(1,10*mm),p('<b>Integrantes</b><br/>Arthur Mendes Couto<br/>Filipe Alves Sousa Júlio'),p('<b>Curso</b><br/>Bacharelado em Sistemas de Informação'),p('<b>Professor</b><br/>IGOR LUIZ OLIVEIRA DE SOUZA'), p(f'<b>Repositório</b><br/><link href="{REPOSITORIO}" color="#125c75"><u>Abrir o projeto Café Planalto no GitHub</u></link>'),Spacer(1,14*mm),p('Um laboratório reproduzível representa uma matriz com loja virtual e uma filial ligada por WAN. Zabbix e Prometheus + Grafana observam a mesma infraestrutura, enquanto métricas e logs ajudam a localizar falhas.'),p('Relatório técnico | Arquitetura, indicadores, ensaios e comparação das ferramentas.','PequenoLab'),PageBreak()]
-story += [p('1. Arquitetura e interfaces','SecaoLab'),p('Os dois roteadores ligam a rede da filial às redes de serviços e de gerência. O diagrama identifica as interfaces dos nós, as portas dos switches e seus endereços configurados no Containerlab.'),caixa_diagrama(),PageBreak(),p('1.1 Plano de endereçamento e rotas','SecaoLab'),tabela([['Segmento','Rede','Elementos principais'],['WAN','10.0.0.0/30','Matriz 10.0.0.1; filial 10.0.0.2'],['Serviços','172.20.10.0/24','DNS .10, web .20, API .21, banco .22'],['Gerência','172.20.99.0/24','Zabbix .10-.12; Prometheus .20; Alertmanager .21; Grafana .22, Loki .23, Alloy .24, cAdvisor .25'],['Filial','172.20.20.0/24','Gateway .1, cliente .20, sonda .30'],['Fora de banda','172.30.0.0/24','eth0 dos nós; administração e acesso externo']], [30*mm,40*mm,100*mm]),Spacer(1,5*mm),p('As redes de dados usam eth1 em diante. Na verificação da filial, o traceroute à loja passou pelo gateway da filial e pelo roteador da matriz. A rede de gerência fora de banda não é alvo das coletas avaliadas.'),tabela([['Equipamento','Destino','Próximo salto'],['r-matriz','172.20.20.0/24','10.0.0.2'],['r-filial','172.20.10.0/24 e 172.20.99.0/24','10.0.0.1'],['Hosts','172.20.0.0/16 e 10.0.0.0/30','Gateway .1 de sua LAN']], [35*mm,75*mm,60*mm]),PageBreak()]
+story += [p('1. Arquitetura e interfaces', 'SecaoLab'),
+          p('O diagrama mostra os enlaces, as interfaces, as portas dos switches e os endereços configurados no Containerlab.'),
+          caixa_diagrama(), PageBreak()]
+
+cabecalho_rotas = ['Origem', 'Destino', 'Próximo salto', 'Saída', 'Tipo']
+rotas_roteadores = [cabecalho_rotas,
+    ['Matriz', '10.0.0.0/30 (WAN)', 'Direto', 'eth1', 'Conectada'],
+    ['Matriz', '172.20.10.0/24 (Serviços)', 'Direto', 'eth2', 'Conectada'],
+    ['Matriz', '172.20.99.0/24 (Gerência)', 'Direto', 'eth3', 'Conectada'],
+    ['Matriz', '172.20.20.0/24 (Filial)', '10.0.0.2 (r-filial)', 'eth1', 'Estática'],
+    ['Filial', '10.0.0.0/30 (WAN)', 'Direto', 'eth1', 'Conectada'],
+    ['Filial', '172.20.20.0/24 (Filial)', 'Direto', 'eth2', 'Conectada'],
+    ['Filial', '172.20.10.0/24 (Serviços)', '10.0.0.1 (r-matriz)', 'eth1', 'Estática'],
+    ['Filial', '172.20.99.0/24 (Gerência)', '10.0.0.1 (r-matriz)', 'eth1', 'Estática'],
+]
+rotas_hosts = [cabecalho_rotas,
+    ['Hosts de Serviços', '172.20.10.0/24', 'Direto', 'eth1', 'Conectada'],
+    ['Hosts de Serviços', '172.20.0.0/16 e 10.0.0.0/30', '172.20.10.1', 'eth1', 'Estáticas'],
+    ['Hosts de Gerência', '172.20.99.0/24', 'Direto', 'eth1', 'Conectada'],
+    ['Hosts da Gerência', '172.20.0.0/16 e 10.0.0.0/30', '172.20.99.1', 'eth1', 'Estáticas'],
+    ['Hosts da Filial', '172.20.20.0/24', 'Direto', 'eth1', 'Conectada'],
+    ['Hosts da Filial', '172.20.0.0/16 e 10.0.0.0/30', '172.20.20.1', 'eth1', 'Estáticas'],
+    ['Todos os nós Linux', '172.30.0.0/24 (fora de banda)', 'Direto', 'eth0', 'Conectada'],
+    ['Todos os nós Linux', '0.0.0.0/0 (padrão)', '172.30.0.1 (Docker)', 'eth0', 'Padrão'],
+]
+colunas_rotas = [47, 80, 54, 21, 31]
+story += [p('1.1 Tabela de rotas', 'SecaoLab'),
+          p('Roteadores e redes de dados', 'SubLab'),
+          tabela(rotas_roteadores, colunas_rotas, fonte=9.5, espaco=4),
+          p('Hosts das LANs e rotas administrativas do Docker', 'SubLab'),
+          tabela(rotas_hosts, colunas_rotas, fonte=9.5, espaco=4),
+          Spacer(1, 5 * mm),
+          p('<b>Como ler.</b> Direto significa que o destino está na própria rede. Conforme o destino, uma rota /24 tem prioridade sobre a /16; a rota padrão só entra quando nenhuma rota mais específica se aplica.', 'PequenoLab'),
+          p('<b>Exemplo.</b> A ida da filial à loja usa 10.0.0.1 como próximo salto. Na volta, a matriz manda a resposta para 10.0.0.2 pela eth1. Essa é a rota que o ensaio removeu mantendo o enlace ativo.', 'PequenoLab'),
+          PageBreak()]
 story += [p('2. Implantação e coleta','SecaoLab'),p('<b>Ambiente.</b> Ubuntu 24.04 no WSL 2, Docker Engine e Containerlab. O repositório descreve os contêineres, links, imagens e configuração; make up prepara a instalação e make recuperar recria os enlaces após reinício do WSL, preservando os volumes.'),p('<b>Aplicação.</b> O Nginx publica a loja e encaminha catálogo e pedidos à API FastAPI; o PostgreSQL armazena os dados. A API expõe /produtos, /pedidos, /health, /metrics e /admin/caos. A carga k6, na filial, mantém consultas e pedidos através da WAN.'),p('<b>Zabbix.</b> O servidor monitora os roteadores por SNMP e ICMP e recebe dados dos agentes instalados nos servidores. Cenário web verifica catálogo e pedido. Triggers, dependências, mapa, painel e configuração de notificação são preparados pelo repositório.'),p('<b>Prometheus e Grafana.</b> A coleta inclui API, node_exporter, cAdvisor e exporters Nginx/PostgreSQL. O blackbox exporter na filial faz sondas HTTP, DNS e ICMP. Alertmanager agrupa alertas; Alloy encaminha logs ao Loki; o Grafana provisiona painéis RED, USE, negócio e SLOs.'),p('O Zabbix registrou o envio dos avisos de problema e recuperação da WAN, e a dupla confirmou o recebimento dos e-mails. O Alertmanager usa configuração SMTP independente. As credenciais ficam fora do Git.'),PageBreak()]
 story += [p('3. Indicadores, SLOs e alertas','SecaoLab'),p('Métricas descrevem a atividade e o estado ao longo do tempo. Logs JSON registram cada requisição com horário, rota, status e duração; a consulta no Loki permite relacionar um pico a eventos do intervalo.'),p('<b>RED.</b> Para a aplicação são apresentadas taxa de requisições, taxa de erro e latência. <b>USE.</b> Para recursos são observados utilização, saturação e erros; a CPU do node_exporter reflete o kernel compartilhado, e o cAdvisor informa uso por contêiner.'),p('<b>SLO 1 — disponibilidade:</b> pelo menos 99,5% das sondas HTTP da filial com sucesso em 24 horas. O erro permitido é 0,5% das avaliações. Ausência da sonda é tratada como indisponibilidade, pois a experiência da filial deixa de ser verificável.'),p('<b>SLO 2 — latência:</b> pelo menos 95% das requisições de catálogo e pedido da API em até 300 ms em 24 horas; o erro permitido é 5% das requisições. O histograma mede a API e não inclui o tempo da WAN. Para uma janela ainda incompleta, os gráficos representam apenas as amostras disponíveis.'),p('O orçamento restante é apresentado como proporção do erro permitido ainda não consumido, limitado ao intervalo de 0% a 100%. A disponibilidade representa a experiência da filial. O limite de latência mede a rapidez da API nos fluxos de catálogo e compra.'),p('As regras do Prometheus incluem tempo de espera e severidade. A ação do Zabbix avisa por e-mail na abertura e na recuperação. O Alertmanager agrupa eventos das regras do Prometheus.'),PageBreak()]
 
@@ -153,5 +196,5 @@ story += [
     p('Documentação técnica: Zabbix (zabbix.com/documentation), Prometheus (prometheus.io/docs), Grafana (grafana.com/docs) e Containerlab (containerlab.dev).','PequenoLab'),
         p('Resultados reproduzíveis em evidencias/ensaio-integrado.json e nos scripts em tests/.','PequenoLab'),
 ]
-doc.build(story,onFirstPage=rodape,onLaterPages=rodape)
+doc.build(story)
 print('Relatório gerado:', SAIDA)
