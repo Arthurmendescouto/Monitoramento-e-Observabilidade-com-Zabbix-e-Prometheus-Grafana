@@ -1,0 +1,60 @@
+{
+  "data_utc": "2026-12-03T04:17:53.872628+00:00",
+  "resultados": [
+    {
+      "cenario": "Rota estática removida",
+      "detectado_em_segundos": {
+        "prometheus": 25.7,
+        "zabbix": 66.7
+      },
+      "erro": null,
+      "recuperacao_sonda": true
+    },
+    {
+      "cenario": "Latência e perda na WAN",
+      "detectado_em_segundos": {
+        "prometheus": 15.6,
+        "zabbix": 51.2
+      },
+      "erro": null,
+      "recuperacao_sonda": true
+    },
+    {
+      "cenario": "Banco de dados parado",
+      "detectado_em_segundos": {
+        "prometheus": 10.7,
+        "zabbix": 30.9
+      },
+      "erro": null,
+      "recuperacao_sonda": true
+    },
+    {
+      "cenario": "API lenta 800 ms",
+      "detectado_em_segundos": {
+        "prometheus": 35.2,
+        "zabbix": 35.2
+      },
+      "erro": null,
+      "recuperacao_sonda": true,
+      "observacao": "Confirmação após 35 s de janela limpa; não é medida exata do primeiro sinal."
+    },
+    {
+      "cenario": "API com 20% de erros",
+      "detectado_em_segundos": {
+        "prometheus": 15.5,
+        "zabbix": 188.0
+      },
+      "erro": null,
+      "recuperacao_sonda": true
+    },
+    {
+      "cenario": "DNS parado",
+      "detectado_em_segundos": {
+        "prometheus": 10.6,
+        "zabbix": 25.7
+      },
+      "erro": null,
+      "recuperacao_sonda": true
+    }
+  ]
+}

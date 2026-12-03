@@ -2,6 +2,7 @@
 import getpass
 import json
 import os
+import re
 from pathlib import Path
 
 diretorio = Path(__file__).resolve().parent / 'local'
@@ -11,9 +12,15 @@ host = input('Servidor SMTP com porta (ex.: smtp.gmail.com:587): ').strip()
 remetente = input('E-mail remetente: ').strip()
 destinatario = input('E-mail destinatário: ').strip()
 usuario = input('Usuário SMTP (normalmente o e-mail remetente): ').strip()
+if not all((host, remetente, destinatario, usuario)):
+    raise SystemExit('Preencha todos os campos.')
+if any(not x.isascii() or any(c.isspace() for c in x) for x in (host, remetente, destinatario, usuario)):
+    raise SystemExit('Servidor e endereços devem conter apenas caracteres ASCII, sem espaços. Digite os dados novamente.')
+if not re.fullmatch(r'[^:@]+:[0-9]{1,5}', host) or not all(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', x) for x in (remetente, destinatario)):
+    raise SystemExit('Verifique o servidor com porta e os endereços de e-mail e tente novamente.')
 senha = getpass.getpass('Senha SMTP ou senha de aplicativo: ')
-if not all((host, remetente, destinatario, usuario, senha)) or any('\n' in x or '\r' in x for x in (host, remetente, destinatario, usuario)):
-    raise SystemExit('Preencha todos os campos em uma única linha.')
+if not senha:
+    raise SystemExit('A senha SMTP não pode ficar vazia.')
 
 def escrever_privado(caminho, conteudo):
     fd = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

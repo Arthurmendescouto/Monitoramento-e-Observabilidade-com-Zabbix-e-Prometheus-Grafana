@@ -64,6 +64,11 @@ def abrir_privado(caminho, flags):
 
 
 def preparar():
+    # Uma instalação nova precisa subir com um só comando; nunca alterar credenciais existentes.
+    criar_segredo(
+        RAIZ / ".env",
+        f"POSTGRES_DB=cafeplanalto\nPOSTGRES_USER=loja\nPOSTGRES_PASSWORD={token_urlsafe(24)}\n",
+    )
     criar_segredo(
         RAIZ / ".env.zabbix",
         f"POSTGRES_DB=zabbix\nPOSTGRES_USER=zabbix\nPOSTGRES_PASSWORD={token_urlsafe(24)}\n",

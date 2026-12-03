@@ -6,11 +6,18 @@ cafeplanalto.lab:53 {
         172.20.10.10 dns.cafeplanalto.lab
         172.20.10.20 web.cafeplanalto.lab loja.cafeplanalto.lab
         172.20.20.20 cliente-carga.cafeplanalto.lab
+        172.20.20.30 sonda.cafeplanalto.lab
         172.20.10.21 api.cafeplanalto.lab
         172.20.10.22 db.cafeplanalto.lab
         172.20.99.10 zabbix-server.cafeplanalto.lab
         172.20.99.11 zabbix-web.cafeplanalto.lab
         172.20.99.12 zabbix-db.cafeplanalto.lab
+        172.20.99.20 prometheus.cafeplanalto.lab
+        172.20.99.21 alertmanager.cafeplanalto.lab
+        172.20.99.22 grafana.cafeplanalto.lab
+        172.20.99.23 loki.cafeplanalto.lab
+        172.20.99.24 alloy.cafeplanalto.lab
+        172.20.99.25 cadvisor.cafeplanalto.lab
     }
 }
 

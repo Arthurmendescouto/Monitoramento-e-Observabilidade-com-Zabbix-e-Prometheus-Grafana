@@ -28,7 +28,12 @@ O alerta de erros chegou ao Alertmanager e foi resolvido após a recuperação d
 
 ## Pendente antes da entrega
 
-- Configurar e testar entrega e resolução em um canal real do Alertmanager.
+- Repetir a verificação da mensagem de recuperação nos canais reais de e-mail.
 - Validar o clique do link de métricas para logs no Grafana e conferir visualmente os gráficos USE/cAdvisor com dados reais.
-- Ensaiar as sete falhas também com o Zabbix finalizado e registrar causa, alertas e tempos observados nas duas ferramentas.
 - Verificar a reconstrução em outro computador seguindo o README e confirmar a apresentação com o professor.
+
+## Integração e ensaios de 3 de dezembro
+
+Os ensaios observaram sinais nas duas plataformas para queda da WAN, remoção de rota, latência e perda na WAN, banco parado, API lenta, erros da API e DNS parado. Os resultados das seis últimas falhas e a recuperação da sonda estão em `evidencias/ensaio-integrado.json`. Na queda da WAN, a sonda ficou indisponível em 15,8 s, o Zabbix detectou o problema em 36,0 s e o alerta do Prometheus passou a firing em 91,1 s; os tempos variam com os intervalos de coleta.
+
+O recebimento de uma mensagem de teste de cada plataforma foi confirmado pela dupla. O Zabbix usa o mesmo serviço SMTP configurado localmente para o Alertmanager, com configurações independentes e credenciais fora do repositório. A confirmação da mensagem de recuperação ainda deve ser repetida.

@@ -6,13 +6,15 @@ Laboratório de redes para uma torrefação fictícia com uma loja na matriz e c
 
 O laboratório atual monta os dois roteadores Linux, as três LANs, o CoreDNS, a loja em três camadas e o Zabbix na LAN Gerência. A API instrumentada grava os pedidos no PostgreSQL e o k6 gera tráfego a partir do nó `cliente-carga`.
 
-Use Ubuntu 24.04 com Docker Engine, Containerlab 0.79 ou superior, GNU Make, Python 3 e iproute2. Na primeira execução, crie um arquivo `.env` na raiz com os valores abaixo. Escolha uma senha exclusiva para o laboratório. O Git já ignora esse arquivo.
+Use Ubuntu 24.04 com Docker Engine, Containerlab 0.79 ou superior, GNU Make, Python 3 e iproute2. Na primeira execução, o `make up` cria o arquivo local `.env` com uma senha aleatória para a loja, caso ele não exista. O Git ignora esse arquivo. Se preferir definir os valores antecipadamente, crie-o na raiz:
 
 ```dotenv
 POSTGRES_DB=cafeplanalto
 POSTGRES_USER=loja
 POSTGRES_PASSWORD=escolha_uma_senha_so_para_o_lab
 ```
+
+Guarde `.env` junto com o volume do PostgreSQL: recriar as credenciais sem recriar o banco não altera a senha já armazenada nele. Os arquivos `.env.zabbix`, `.zabbix-admin-password` e as configurações locais de e-mail também não devem ser enviados ao Git.
 
 Execute na raiz do repositório:
 
@@ -50,7 +52,7 @@ Para configurar e-mail, execute no Ubuntu `python3 configs/alertmanager/configur
 
 O painel de SLOs apresenta uma janela inicial de 24 horas: 99,5% de sucesso da sonda HTTP e 95% das requisições da API em até 300 ms. O cálculo da latência mede a API e não inclui a WAN. O painel de erros oferece um link para os logs da API no mesmo período. As métricas de CPU do node_exporter representam o kernel compartilhado da VM; use o cAdvisor para acompanhar contêineres individualmente.
 
-Após reiniciar o WSL, `make recuperar` recria enlaces e rotas preservando os volumes; uma simples inicialização dos contêineres não recria os enlaces veth. Os detalhes de implementação e os itens pendentes estão em `docs/observabilidade-em-andamento.md`.
+Os detalhes de implementação, resultados e itens pendentes estão em `docs/observabilidade-em-andamento.md`.
 
 Após reiniciar o WSL ou o Docker, pode acontecer de os contêineres aparecerem como ativos e só terem a interface `eth0`. Rode `make recuperar` no Ubuntu para recriar os enlaces do Containerlab com as imagens locais e os volumes nomeados da loja e do Zabbix.
 
@@ -153,17 +155,17 @@ Durante a queda, procure **WAN: roteador da filial inacessível** em **Monitorin
 
 O `make configurar-zabbix` cria o canal **E-mail Café Planalto** e a ação **Café Planalto - problemas por e-mail**. Ambos começam desativados. A ação acompanha os alertas de severidade **Warning** ou superior do grupo **Café Planalto** e envia mensagens na abertura e na recuperação.
 
+Se já configurou o e-mail local do Alertmanager e quer usar a mesma conta e destinatário no Zabbix, execute `python3 configs/zabbix/reutilizar_email_local.py` no Ubuntu depois de `make configurar-zabbix`. O programa usa os arquivos locais ignorados pelo Git e ativa o canal e a ação. Confira o recebimento de um alerta de teste. Alternativamente, configure manualmente conforme os passos abaixo.
+
 1. No Zabbix, abra **Alerts → Media types → E-mail Café Planalto**. Configure a conta que vai **enviar** os avisos. Use os dados SMTP do seu provedor e mantenha a verificação do certificado ativada. O SMTP é o serviço que o Zabbix usa para enviar o e-mail.
 2. Se usar Gmail com uma conta que permite senha de app, selecione **Gmail**, informe o endereço remetente e use uma [senha de app do Google](https://support.google.com/accounts/answer/185833?hl=pt-BR), disponível com a verificação em duas etapas. Digite a senha de app no próprio Zabbix. Para outros provedores, use as configurações e o método de autenticação indicados pelo provedor.
 3. Marque **Enabled**, clique em **Update** e volte à lista de **Media types**. Na linha **E-mail Café Planalto**, clique em **Test**, preencha **Send to** com o endereço que vai **receber** os alertas e envie. Abra a caixa de entrada no celular e confira também o spam se a mensagem não aparecer.
 4. Vá a **Users → Users → Admin → Media → Add**. Em **Type**, escolha **E-mail Café Planalto**. Preencha **Send to** com o endereço que recebeu o teste. Mantenha o horário padrão `1-7,00:00-24:00` e as severidades selecionadas. Clique em **Add** e depois em **Update** para salvar o usuário.
 5. Vá a **Alerts → Actions → Trigger actions** e habilite **Café Planalto - problemas por e-mail**. Repita o ensaio da WAN acima. No celular, confira as mensagens com **Problema** e **Resolvido**. No Zabbix, verifique o registro em **Reports → Action log**.
 
-## Primeira coleta no Prometheus (P1)
+## Verificar coleta no Prometheus (P1)
 
-O Prometheus fica em `172.20.99.20`, na LAN de Gerência. A cada 15 segundos ele lê `/metrics` da API em `172.20.10.21:8000`. A consulta vai pela interface `eth1` e pelo roteador da matriz.
-
-Em uma instalação nova, `make up` inclui o Prometheus. Se o laboratório já estava rodando antes dessa etapa, execute `make build-prometheus` e depois `make recuperar` no Ubuntu para incluir o nó. Abra `http://127.0.0.1:9090/targets` no Windows e procure `loja-api` com estado **UP**. Na tela de consulta do Prometheus, `up{job="loja-api"}` deve retornar `1`, indicando que a última coleta funcionou.
+O Prometheus fica em `172.20.99.20`, na LAN de Gerência. A cada 15 segundos ele lê `/metrics` da API em `172.20.10.21:8000`, usando a interface `eth1` e o roteador da matriz. Abra `http://127.0.0.1:9090/targets` e confira o job `api` e os demais alvos. Na tela de consulta, `up{job="api"}` deve retornar `1`.
 
 ## Topologia atual
 
