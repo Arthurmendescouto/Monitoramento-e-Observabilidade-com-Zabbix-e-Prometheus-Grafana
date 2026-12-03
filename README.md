@@ -179,6 +179,24 @@ Se já configurou o e-mail local do Alertmanager e quer usar a mesma conta e des
 
 ## Verificar coleta no Prometheus (P1)
 
+### Comandos da apresentação
+
+Execute os comandos na raiz do projeto no Ubuntu. Confira primeiro `make check` e a página **Targets** do Prometheus. Em **Monitoring → Problems**, use o grupo **Café Planalto**, limpe o filtro de host e mantenha todas as severidades. Em **Latest data**, confira a hora da amostra. Para ver um alerta já encerrado, selecione **History** em **Show**.
+
+| Falha | Injetar | Restaurar | Onde verificar |
+| --- | --- | --- | --- |
+| 1. WAN | `sudo docker exec clab-cafeplanalto-r-filial ip link set eth1 down` | `make restaurar-wan` | Zabbix **Problems** mostra a WAN e **Latest data** mostra `r-matriz`/`eth1` inativa via SNMP. Prometheus `up{job="blackbox-exporter"}` chega a `0`. O ICMP dependente do cliente fica sem alerta duplicado. |
+| 2. Rota | `sudo docker exec clab-cafeplanalto-r-matriz ip route del 172.20.20.0/24` | `make restaurar-rota-filial` | `cliente-carga` fica com ping `0`, mas a `eth1` da matriz segue ativa. A sonda fica inacessível. O alerta do cliente exige três coletas consecutivas com `0`. |
+| 3. Atraso e perda | `sudo docker exec clab-cafeplanalto-r-filial tc qdisc add dev eth1 root netem delay 300ms loss 5%` | `sudo docker exec clab-cafeplanalto-r-filial tc qdisc del dev eth1 root` | Veja `ICMP response time` e `ICMP loss` no Zabbix. No Grafana, **Aplicação RED → Duração HTTP vista pela filial** mostra duração e p95 das sondagens HTTP. A perda é aleatória. |
+| 4. Banco | `sudo docker stop clab-cafeplanalto-db` | `make restaurar-db` | Veja **PostgreSQL: porta do serviço indisponível**, o `/health` falhando, 5xx no RED e o campo `erro` com prefixo `postgresql:` no Loki. Se também removeu a rota, restaure-a separadamente. |
+| 5. API lenta | `caos '{"latencia_ms":800,"taxa_erro":0}'` | `caos '{"latencia_ms":0,"taxa_erro":0}'` | Veja o p95 da API no RED, a regra `LatenciaAltaApi` no Prometheus e o tempo do cenário web no Zabbix. |
+| 6. Erros da API | `caos '{"latencia_ms":0,"taxa_erro":0.2}'` | `caos '{"latencia_ms":0,"taxa_erro":0}'` | Veja respostas 500 no RED e no Loki. A sonda HTTP consulta `/produtos` e pode falhar quando pegar um desses erros, consumindo o orçamento de disponibilidade. |
+| 7. DNS | `sudo docker stop clab-cafeplanalto-dns` | `make restaurar-dns` | Veja a sonda DNS com `probe_success=0`, a checagem `net.dns` no Zabbix e a consulta do nome da loja a partir da filial falhando. |
+
+No caso da API, defina primeiro a função `caos` conforme a seção **Ensaiar lentidão e erros da API**. As regras do Prometheus com `for: 1m` precisam ficar acima do limite por um minuto. Para erros aleatórios, o RED e o Loki podem mostrar o efeito antes que uma sondagem capture uma falha.
+
+`make restaurar-db` e `make restaurar-dns` devem ser usados após o `docker stop` do cenário. Eles retiram só o contêiner parado e deixam o Containerlab recriar o nó e seus enlaces. O volume do PostgreSQL mantém os pedidos. Use os mesmos parâmetros de Docker e de Alertmanager empregados na subida. Após cada recuperação, rode `make check` e confira as novas amostras nas duas ferramentas.
+
 O Prometheus fica em `172.20.99.20`, na LAN de Gerência. A cada 15 segundos ele lê `/metrics` da API em `172.20.10.21:8000`, usando a interface `eth1` e o roteador da matriz. Abra `http://127.0.0.1:9090/targets` e confira o job `api` e os demais alvos. Na tela de consulta, `up{job="api"}` deve retornar `1`.
 
 ## Topologia atual

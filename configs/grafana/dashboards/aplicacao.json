@@ -112,6 +112,26 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "id": 5,
+      "title": "Duração HTTP vista pela filial (segundos)",
+      "description": "Duração das sondagens bem-sucedidas e p95 das amostras da sonda em cinco minutos, incluindo o caminho pela WAN.",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+      "targets": [
+        {
+          "expr": "probe_duration_seconds{job=\"sonda-http\"} and (probe_success{job=\"sonda-http\"} == 1)",
+          "legendFormat": "Duração da sonda HTTP",
+          "refId": "A"
+        },
+        {
+          "expr": "quantile_over_time(0.95, (probe_duration_seconds{job=\"sonda-http\"} and (probe_success{job=\"sonda-http\"} == 1))[5m:15s])",
+          "legendFormat": "p95 das sondagens HTTP (5 min)",
+          "refId": "B"
+        }
+      ]
     }
   ]
 }

@@ -9,6 +9,7 @@ DB_LOJA := clab-cafeplanalto-db
 PROVISIONAR_ZABBIX := python3 -B configs/zabbix/provisionar.py
 
 .PHONY: up recuperar build build-prometheus bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
+.PHONY: restaurar-wan restaurar-rota-filial restaurar-db restaurar-dns
 
 up: build
 recuperar: OPCOES_DEPLOY := --reconfigure
@@ -50,6 +51,22 @@ bridges:
 
 down:
 	sudo containerlab destroy -t $(TOPOLOGIA) --cleanup
+
+restaurar-rota-filial:
+	sudo docker exec clab-cafeplanalto-r-matriz ip route replace 172.20.20.0/24 via 10.0.0.2 dev eth1
+
+restaurar-wan:
+	sudo docker exec clab-cafeplanalto-r-filial ip link set eth1 up
+	sudo docker exec clab-cafeplanalto-r-filial ip route replace 172.20.10.0/24 via 10.0.0.1 dev eth1
+	sudo docker exec clab-cafeplanalto-r-filial ip route replace 172.20.99.0/24 via 10.0.0.1 dev eth1
+	$(MAKE) restaurar-rota-filial
+
+restaurar-db: NO := db
+restaurar-dns: NO := dns
+restaurar-db restaurar-dns:
+	@estado=$$(sudo docker inspect -f '{{.State.Status}}' clab-cafeplanalto-$(NO)) && \
+		[ "$$estado" = exited ] && sudo docker rm clab-cafeplanalto-$(NO)
+	sudo --preserve-env=LAB_DOCKER_SOCKET,DOCKER_HOST,ALERTMANAGER_CONFIG containerlab deploy -t $(TOPOLOGIA)
 
 check:
 	@rota="$$(sudo docker exec $(CLIENTE) ip route get 172.20.10.20)" && \
