@@ -82,7 +82,6 @@ COPY carga/ /carga/
 CMD ["sh", "/carga/continuo.sh"]
 
 FROM prom/prometheus:v3.5.0 AS prometheus-oficial
-<<<<<<< HEAD
 FROM prom/blackbox-exporter:v0.27.0 AS blackbox-oficial
 FROM prom/alertmanager:v0.28.1 AS alertmanager-oficial
 FROM grafana/loki:3.5.5 AS loki-oficial
@@ -115,9 +114,3 @@ CMD ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data", "--
 
 FROM ghcr.io/google/cadvisor:v0.60.5 AS cadvisor
 RUN apk add --no-cache iproute2
-=======
-
-FROM rede AS prometheus
-COPY --from=prometheus-oficial /bin/prometheus /bin/promtool /usr/local/bin/
-CMD ["prometheus", "--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
->>>>>>> 7c589f1 (feat: email no zabbix funcionando)
