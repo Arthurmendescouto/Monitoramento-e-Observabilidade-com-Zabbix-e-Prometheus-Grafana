@@ -1,4 +1,6 @@
-# Observabilidade — estado e ensaios
+# Histórico técnico dos ensaios
+
+Este arquivo registra rodadas preliminares. O [relatório final](../output/pdf/Relatorio_Cafe_Planalto.pdf) usa as [evidências da rodada de entrega](../evidencias/ensaio-integrado.json).
 
 O laboratório implementa Prometheus, Alertmanager, Grafana, Loki, Alloy, cAdvisor, node_exporter nos quatro servidores Linux e exporters de Nginx e PostgreSQL. A sonda blackbox fica na filial. Na validação inicial, todos os alvos estavam UP, `nginx_up` e `pg_up` responderam 1 e o Loki apresentou rótulos de contêineres, incluindo a API. Após atualizar o cAdvisor e montar o socket do containerd, o Prometheus identificou 17 contêineres do laboratório individualmente.
 

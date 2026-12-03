@@ -1,6 +1,6 @@
-# Rascunho do relatório — Café Planalto
+# Registro preliminar do relatório — Café Planalto
 
-Este documento reúne dados preliminares. Não é o relatório final de entrega: faltam os resultados com o Zabbix, medições comparativas de consumo, canal real de alerta e revisão da dupla.
+Este registro preserva os resultados da primeira etapa do projeto. A versão para o Classroom está no [relatório técnico em PDF](../output/pdf/Relatorio_Cafe_Planalto.pdf).
 
 ## Objetivo e arquitetura
 

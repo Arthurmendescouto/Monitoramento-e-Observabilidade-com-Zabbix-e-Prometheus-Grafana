@@ -68,17 +68,21 @@ try:
         if 'zabbix_segundos' not in resultados and estado()['value'] == '1':
             resultados['zabbix_segundos'] = round(time.monotonic()-inicio, 1)
             print('Zabbix detectou indisponibilidade da WAN.', flush=True)
-        if 'alertmanager_segundos' not in resultados and prom('ALERTS{alertname="SondaFilialIndisponivel",alertstate="firing"}'):
-            resultados['alertmanager_segundos'] = round(time.monotonic()-inicio, 1)
+        if 'prometheus_firing_segundos' not in resultados and prom('ALERTS{alertname="SondaFilialIndisponivel",alertstate="firing"}'):
+            resultados['prometheus_firing_segundos'] = round(time.monotonic()-inicio, 1)
             print('Alerta da WAN disparou no Prometheus.', flush=True)
-        if all(x in resultados for x in ('prometheus_segundos','zabbix_segundos','alertmanager_segundos')):
+        if all(x in resultados for x in ('prometheus_segundos','zabbix_segundos','prometheus_firing_segundos')):
             break
         time.sleep(5)
-    if not all(x in resultados for x in ('prometheus_segundos','zabbix_segundos','alertmanager_segundos')):
+    if not all(x in resultados for x in ('prometheus_segundos','zabbix_segundos','prometheus_firing_segundos')):
         raise AssertionError('As duas plataformas não apresentaram todos os sinais dentro de 180 s.')
     # Uma dependência é avaliada pelo registro de problemas, não apenas pelo valor do trigger filho.
-    problemas = api('problem.get', {'recent':True,'output':['name','r_eventid'],'filter':{'name':['ICMP Ping: Unavailable by ICMP ping']}})
+    filial = api('host.get', {'filter': {'host': 'cliente-carga'}, 'output': ['hostid']})[0]
+    problemas = api('problem.get', {'hostids': [filial['hostid']], 'recent':False,
+        'output':['name','r_eventid'],'filter':{'name':['ICMP Ping: Unavailable by ICMP ping']}})
     resultados['problemas_icmp_filial_abertos'] = sum(1 for p in problemas if p.get('r_eventid') == '0')
+    if resultados['problemas_icmp_filial_abertos']:
+        raise AssertionError('A queda da WAN abriu um alerta ICMP dependente na filial.')
 finally:
     restaurar()
     print('WAN e rotas restauradas; aguardando recuperação.', flush=True)

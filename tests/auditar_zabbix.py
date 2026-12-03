@@ -21,7 +21,7 @@ def chamar(metodo, parametros, token=None):
 senha = (Path(__file__).resolve().parents[1] / '.zabbix-admin-password').read_text(encoding='utf-8').strip()
 token = chamar('user.login', {'username':'Admin', 'password':senha})
 midias = chamar('mediatype.get', {'filter':{'name':'E-mail Café Planalto'}, 'output':['mediatypeid','status']}, token)
-acoes = chamar('action.get', {'filter':{'name':'Café Planalto - problemas por e-mail'}, 'output':['status']}, token)
+acoes = chamar('action.get', {'filter':{'name':'Café Planalto - problemas por e-mail'}, 'output':['actionid', 'status']}, token)
 usuarios = chamar('user.get', {'filter':{'username':'Admin'}, 'output':['userid'], 'selectMedias':['mediatypeid','active']}, token)
 midia = midias[0] if midias else {}
 print('Canal cadastrado:', bool(midias))
@@ -41,3 +41,11 @@ if triggers:
         erros = ' '.join(a.get('error','') for a in avisos).lower()
         categorias = ['certificate', 'authentication', 'password', 'dns', 'resolve', 'connect', 'timeout', 'smtp', 'tls', 'file']
         print('Categorias de erro:', [categoria for categoria in categorias if categoria in erros])
+if acoes:
+    for tipo in ('Problema', 'Resolvido'):
+        avisos = chamar('alert.get', {'actionids': [acoes[0]['actionid']],
+            'search': {'subject': f'{tipo}: WAN:'}, 'output': ['status'],
+            'sortfield': 'alertid', 'sortorder': 'DESC', 'limit': 1}, token)
+        print(f'Último aviso WAN ({tipo}) registrado como enviado:',
+              bool(avisos) and avisos[0]['status'] == '1')
+chamar('user.logout', [], token)

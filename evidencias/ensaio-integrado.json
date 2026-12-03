@@ -1,11 +1,11 @@
 {
-  "data_utc": "2026-12-03T04:17:53.872628+00:00",
+  "data_utc": "2026-12-03T17:45:01.910554+00:00",
   "resultados": [
     {
       "cenario": "Rota estática removida",
       "detectado_em_segundos": {
-        "prometheus": 25.7,
-        "zabbix": 66.7
+        "prometheus": 26.7,
+        "zabbix": 48.2
       },
       "erro": null,
       "recuperacao_sonda": true
@@ -13,8 +13,8 @@
     {
       "cenario": "Latência e perda na WAN",
       "detectado_em_segundos": {
-        "prometheus": 15.6,
-        "zabbix": 51.2
+        "prometheus": 16.5,
+        "zabbix": 47.9
       },
       "erro": null,
       "recuperacao_sonda": true
@@ -22,8 +22,8 @@
     {
       "cenario": "Banco de dados parado",
       "detectado_em_segundos": {
-        "prometheus": 10.7,
-        "zabbix": 30.9
+        "prometheus": 16.5,
+        "zabbix": 42.1
       },
       "erro": null,
       "recuperacao_sonda": true
@@ -31,18 +31,17 @@
     {
       "cenario": "API lenta 800 ms",
       "detectado_em_segundos": {
-        "prometheus": 35.2,
-        "zabbix": 35.2
+        "prometheus": 43.7,
+        "zabbix": 48.9
       },
       "erro": null,
-      "recuperacao_sonda": true,
-      "observacao": "Confirmação após 35 s de janela limpa; não é medida exata do primeiro sinal."
+      "recuperacao_sonda": true
     },
     {
       "cenario": "API com 20% de erros",
       "detectado_em_segundos": {
-        "prometheus": 15.5,
-        "zabbix": 188.0
+        "prometheus": 26.7,
+        "zabbix": 52.9
       },
       "erro": null,
       "recuperacao_sonda": true
@@ -50,11 +49,18 @@
     {
       "cenario": "DNS parado",
       "detectado_em_segundos": {
-        "prometheus": 10.6,
-        "zabbix": 25.7
+        "prometheus": 21.3,
+        "zabbix": 26.4
       },
       "erro": null,
       "recuperacao_sonda": true
     }
-  ]
+  ],
+  "wan": {
+    "prometheus_segundos": 16.3,
+    "zabbix_segundos": 38.6,
+    "prometheus_firing_segundos": 88.6,
+    "problemas_icmp_filial_abertos": 0,
+    "recuperacao_utc": "2026-12-03T17:46:38.473786+00:00"
+  }
 }

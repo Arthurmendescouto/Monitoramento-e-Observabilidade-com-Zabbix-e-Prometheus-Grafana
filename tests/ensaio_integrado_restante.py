@@ -103,12 +103,15 @@ try:
     resultados.append(run('Rota estática removida',lambda:no('r-matriz','ip','route','del','172.20.20.0/24'),lambda:no('r-matriz','ip','route','replace','172.20.20.0/24','via','10.0.0.2','dev','eth1'),lambda t:{'prometheus':prom('up{job="blackbox-exporter"}')==[0.0],'zabbix':amostra_igual('cliente-carga','icmpping',t,0) and snmp_eth1_matriz() is True}))
     resultados.append(run('Latência e perda na WAN',lambda:no('r-filial','tc','qdisc','add','dev','eth1','root','netem','delay','300ms','loss','5%'),lambda:no('r-filial','tc','qdisc','del','dev','eth1','root',check=False),lambda t:{'prometheus':any(v>0.3 for v in prom('probe_duration_seconds{job="sonda-http"}')),'zabbix':amostra_nova('r-filial','icmppingsec',t,0.1)}))
     resultados.append(run('Banco de dados parado',lambda:cmd('docker','stop','clab-cafeplanalto-db'),lambda:recriar_no('db'),lambda t:{'prometheus':prom('probe_success{job="sonda-http"}')==[0.0],'zabbix':trigger('PostgreSQL: porta do serviço indisponível')}))
-    resultados.append(run('API lenta 800 ms',lambda:caos(latencia=800),lambda:caos(),lambda t:{'prometheus':any(v>0.3 for v in prom('histogram_quantile(0.95,sum by(le)(rate(http_request_duration_seconds_bucket{rota=~"/produtos|/pedidos"}[30s])))')),'zabbix':amostra_nova('web','web.test.time[Loja: catálogo e pedido,Consultar catálogo,resp]',t,0.7)}))
+    resultados.append(run('API lenta 800 ms',lambda:caos(latencia=800),lambda:caos(),lambda t:{'prometheus':any(v>0.3 for v in prom('histogram_quantile(0.95,sum by(le)(rate(http_request_duration_seconds_bucket{rota=~"/produtos|/pedidos"}[30s])))')) and bool(prom('ALERTS{alertname="LatenciaAltaApi",alertstate="firing"}')),'zabbix':amostra_nova('web','web.test.time[Loja: catálogo e pedido,Consultar catálogo,resp]',t,0.7)},timeout=220))
     resultados.append(run('API com 20% de erros',lambda:caos(erros=0.2),lambda:caos(),lambda t:{'prometheus':any(v>0 for v in prom('sum(rate(http_requests_total{status=~"5..",rota=~"/produtos|/pedidos"}[30s]))')),'zabbix':amostra_nova('web','web.test.fail[Loja: catálogo e pedido]',t,0)},timeout=260))
     resultados.append(run('DNS parado',lambda:cmd('docker','stop','clab-cafeplanalto-dns'),lambda:recriar_no('dns'),lambda t:{'prometheus':prom('probe_success{job="sonda-dns"}')==[0.0],'zabbix':trigger('DNS: falha ao resolver o nome da loja')}))
 finally:
-    pasta=RAIZ/'evidencias'
-    pasta.mkdir(exist_ok=True)
+    arquivo=Path(os.environ.get('EVIDENCIA_ENSAIO', RAIZ/'evidencias'/'ensaio-integrado.json'))
+    arquivo.parent.mkdir(parents=True,exist_ok=True)
     saida={'data_utc':datetime.now(timezone.utc).isoformat(),'resultados':resultados}
-    (pasta/'ensaio-integrado.json').write_text(json.dumps(saida,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    print('Evidências salvas em evidencias/ensaio-integrado.json',flush=True)
+    arquivo.write_text(json.dumps(saida,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(f'Evidências salvas em {arquivo}',flush=True)
+
+if any(r['erro'] or not {'prometheus','zabbix'} <= r['detectado_em_segundos'].keys() for r in resultados):
+    raise SystemExit('Pelo menos um cenário ficou sem confirmação nas duas plataformas.')

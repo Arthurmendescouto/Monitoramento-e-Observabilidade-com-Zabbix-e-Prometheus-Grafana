@@ -2,6 +2,12 @@
 
 Laboratório de redes para uma torrefação fictícia com uma loja na matriz e clientes na filial. O projeto final deve demonstrar que a dupla consegue detectar uma indisponibilidade, localizar sua causa e acompanhar a recuperação com Zabbix e Prometheus + Grafana observando o mesmo ambiente.
 
+**IFBA · Projeto e Administração de Redes**
+
+Arthur Mendes Couto e Filipe Alves Sousa Júlio
+
+[Relatório técnico em PDF](output/pdf/Relatorio_Cafe_Planalto.pdf) · [Resultados dos ensaios](evidencias/ensaio-integrado.json) · [Entrega no Classroom](#entrega-no-classroom)
+
 ## Subir e verificar
 
 O laboratório atual monta os dois roteadores Linux, as três LANs, o CoreDNS, a loja em três camadas e o Zabbix na LAN Gerência. A API instrumentada grava os pedidos no PostgreSQL e o k6 gera tráfego a partir do nó `cliente-carga`.
@@ -25,6 +31,14 @@ make check-app
 make check-zabbix
 make check-agentes
 ```
+
+| Interface | Endereço no computador do laboratório |
+| --- | --- |
+| Loja | `http://127.0.0.1:8081` |
+| Zabbix | `http://127.0.0.1:8080` |
+| Prometheus | `http://127.0.0.1:9090/targets` |
+| Grafana | `http://127.0.0.1:3000` |
+| Alertmanager | `http://127.0.0.1:9093` |
 
 No Windows, use um ambiente Linux (VM ou WSL2). Para o laboratório completo, o enunciado sugere 4 vCPU, 8 GB de RAM para a VM e 40 GB de disco. A primeira execução baixa as imagens e dependências.
 
@@ -52,7 +66,7 @@ Para configurar e-mail, execute no Ubuntu `python3 configs/alertmanager/configur
 
 O painel de SLOs apresenta uma janela inicial de 24 horas: 99,5% de sucesso da sonda HTTP e 95% das requisições da API em até 300 ms. O cálculo da latência mede a API e não inclui a WAN. O painel de erros oferece um link para os logs da API no mesmo período. As métricas de CPU do node_exporter representam o kernel compartilhado da VM; use o cAdvisor para acompanhar contêineres individualmente.
 
-Os detalhes de implementação, resultados e itens pendentes estão em `docs/observabilidade-em-andamento.md`.
+Os resultados da rodada final estão em [Evidências dos ensaios](evidencias/ensaio-integrado.json). O [histórico técnico](docs/observabilidade-em-andamento.md) registra as rodadas anteriores.
 
 Após reiniciar o WSL ou o Docker, pode acontecer de os contêineres aparecerem como ativos e só terem a interface `eth0`. Rode `make recuperar` no Ubuntu para recriar os enlaces do Containerlab com as imagens locais e os volumes nomeados da loja e do Zabbix.
 
@@ -202,15 +216,18 @@ flowchart LR
 
 As rotas conectadas /24 têm preferência sobre a rota agregada /16. Assim, o host fala diretamente com vizinhos da própria LAN e envia o tráfego para as demais LANs pelo gateway. Isso mantém as sondagens da filial dependentes da WAN. Use os endereços da rede de dados nos alvos das ferramentas.
 
-## Etapas até a entrega
+## Organização do repositório
 
-| Etapa | O que implementar | Como demonstrar |
-| --- | --- | --- |
-| Infraestrutura (I) | Topologia, DNS, rotas, inicialização e documentação | Recriar o laboratório e repetir o traceroute e a consulta DNS da filial |
-| Aplicação (A) | Nginx como proxy, API com catálogo e pedidos no PostgreSQL, endpoint de saúde, métricas, logs JSON, controle de falhas e carga da filial | Criar um pedido, confirmar a persistência e observar as métricas variarem com a carga |
-| Zabbix (Z) | Agent 2, SNMP com descoberta de interfaces, ICMP, cenário web, triggers com dependências, mapa, dashboard e notificação | Explicar o alerta de WAN e verificar se os hosts da filial deixam de gerar alertas em cascata |
-| Prometheus e Grafana (P) | Exporters, sondas HTTP/DNS/ICMP na filial, regras, Alertmanager e painéis USE, RED e de negócio | Mostrar alvos, atividade da loja e o ciclo de alerta até a recuperação |
-| Observabilidade (O) | Loki e coletor de logs, correlação de erros com logs e dois SLOs com orçamento de erro | Abrir os logs a partir do intervalo do erro e explicar o orçamento restante |
-| Ensaio e entrega | Ensaiar as sete falhas e registrar resultados, versionar configurações, templates e dashboards, escrever relatório comparativo de 6 a 10 páginas | Apresentação de 20 minutos em dupla, com duas falhas sorteadas e arguição individual |
+| Local | Conteúdo |
+| --- | --- |
+| [`cafeplanalto.clab.yml`](cafeplanalto.clab.yml) e [`Makefile`](Makefile) | Topologia, endereçamento, rotas, implantação e testes básicos |
+| [`imagens/`](imagens/) e [`loja/`](loja/) | Dockerfile, API, PostgreSQL, carga k6 e interface da loja |
+| [`configs/zabbix/`](configs/zabbix/) | Provisionamento, notificações e templates exportados |
+| [`configs/prometheus/`](configs/prometheus/), [`configs/alertmanager/`](configs/alertmanager/) e [`configs/grafana/`](configs/grafana/) | Coletas, sondas, regras, notificações e painéis provisionados |
+| [`configs/loki/`](configs/loki/) e [`configs/alloy/`](configs/alloy/) | Armazenamento e coleta de logs |
+| [`tests/`](tests/) e [`evidencias/`](evidencias/) | Scripts e resultados dos sete cenários do catálogo |
+| [`output/pdf/`](output/pdf/) | Relatório técnico final |
 
-Para cada ensaio, anote horário inicial, primeiro sinal em cada ferramenta, evidência da causa, ação de recuperação e horário da normalização. Esses dados fundamentam a comparação e a recomendação no relatório final.
+## Entrega no Classroom
+
+Na tarefa da disciplina, anexe o arquivo [Relatorio_Cafe_Planalto.pdf](output/pdf/Relatorio_Cafe_Planalto.pdf) e adicione o [link do repositório GitHub](https://github.com/Arthurmendescouto/Monitoramento-e-Observabilidade-com-Zabbix-e-Prometheus-Grafana). Confira se o professor tem acesso ao repositório e se o PDF anexado abre antes de clicar em **Entregar**.
