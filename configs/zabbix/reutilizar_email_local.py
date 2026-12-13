@@ -46,15 +46,17 @@ usuarios = chamar('user.get', {'filter':{'username':'Admin'}, 'output':['userid'
 if len(midias) != 1 or len(acoes) != 1 or len(usuarios) != 1:
     raise SystemExit('Execute make configurar-zabbix antes de ativar o e-mail.')
 usuario = usuarios[0]
-if usuario.get('medias'):
-    raise SystemExit('Já existem mídias do Admin; preserve-as e configure o destinatário na interface.')
 midia = midias[0]['mediatypeid']
 chamar('mediatype.update', {'mediatypeid':midia, 'status':0, 'provider':0,
     'smtp_server':servidor, 'smtp_port':int(porta), 'smtp_email':campos['from'],
     'smtp_security':1, 'smtp_verify_peer':1, 'smtp_verify_host':1,
     'smtp_authentication':1, 'username':campos['auth_username'], 'passwd':senha_smtp}, token)
-chamar('user.update', {'userid':usuario['userid'], 'medias':[{
+midias_usuario = [
+    item for item in usuario.get('medias', []) if item.get('mediatypeid') != midia
+]
+midias_usuario.append({
     'mediatypeid':midia, 'sendto':[campos['to']], 'active':0, 'severity':63,
-    'period':'1-7,00:00-24:00'}]}, token)
+    'period':'1-7,00:00-24:00'})
+chamar('user.update', {'userid':usuario['userid'], 'medias':midias_usuario}, token)
 chamar('action.update', {'actionid':acoes[0]['actionid'], 'status':0}, token)
 print('Canal e destinatário locais do Zabbix habilitados. Verifique a entrega real com um alerta.')

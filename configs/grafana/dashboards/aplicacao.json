@@ -37,7 +37,7 @@
     },
     {
       "id": 2,
-      "title": "Erros por segundo",
+      "title": "Taxa de erros (%)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -51,8 +51,8 @@
       },
       "targets": [
         {
-          "expr": "sum by (rota) (rate(http_requests_total{status=~\"5..\"}[2m]))",
-          "legendFormat": "{{rota}}",
+          "expr": "100 * sum(rate(http_requests_total{status=~\"5..\",rota=~\"/produtos|/pedidos\"}[30s])) / clamp_min(sum(rate(http_requests_total{rota=~\"/produtos|/pedidos\"}[30s])), 0.001)",
+          "legendFormat": "Erros",
           "refId": "A"
         }
       ],

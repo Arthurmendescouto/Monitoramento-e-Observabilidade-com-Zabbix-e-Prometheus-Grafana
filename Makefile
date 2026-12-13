@@ -8,8 +8,8 @@ ZABBIX := clab-cafeplanalto-zabbix-server
 DB_LOJA := clab-cafeplanalto-db
 PROVISIONAR_ZABBIX := python3 -B configs/zabbix/provisionar.py
 
-.PHONY: up recuperar build build-prometheus bridges down check check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
-.PHONY: restaurar-wan restaurar-rota-filial restaurar-db restaurar-dns
+.PHONY: up recuperar recriar build build-prometheus bridges down check pedido-filial check-app check-zabbix check-agentes configurar-postgres-monitor configurar-zabbix exportar-zabbix
+.PHONY: restaurar-wan restaurar-rota-filial restaurar-filial restaurar-db restaurar-dns
 
 up: build
 recuperar: OPCOES_DEPLOY := --reconfigure
@@ -52,8 +52,24 @@ bridges:
 down:
 	sudo containerlab destroy -t $(TOPOLOGIA) --cleanup
 
+recriar: down
+	$(MAKE) up
+
 restaurar-rota-filial:
 	sudo docker exec clab-cafeplanalto-r-matriz ip route replace 172.20.20.0/24 via 10.0.0.2 dev eth1
+
+restaurar-filial:
+	@estado=$$(sudo docker inspect -f '{{.State.Status}}' clab-cafeplanalto-r-filial) && \
+		[ "$$estado" = exited ] && sudo docker rm clab-cafeplanalto-r-filial
+	sudo --preserve-env=LAB_DOCKER_SOCKET,DOCKER_HOST,ALERTMANAGER_CONFIG containerlab deploy -t $(TOPOLOGIA)
+
+pedido-filial:
+	sudo docker exec $(CLIENTE) curl --noproxy '*' --fail --silent --show-error --max-time 10 \
+		-X POST -H 'Content-Type: application/json' \
+		-d '{"produto_id":1,"quantidade":1}' \
+		http://loja.cafeplanalto.lab/pedidos
+	@echo
+	sudo docker exec $(CLIENTE) traceroute -I -n -q 1 -w 2 -m 5 172.20.10.20
 
 restaurar-wan:
 	sudo docker exec clab-cafeplanalto-r-filial ip link set eth1 up
@@ -97,6 +113,9 @@ configurar-postgres-monitor:
 
 configurar-zabbix: configurar-postgres-monitor
 	$(PROVISIONAR_ZABBIX) configurar
+	@if [ -f configs/alertmanager/local/email.yml ]; then \
+		python3 -B configs/zabbix/reutilizar_email_local.py; \
+	fi
 
 exportar-zabbix:
 	$(PROVISIONAR_ZABBIX) exportar

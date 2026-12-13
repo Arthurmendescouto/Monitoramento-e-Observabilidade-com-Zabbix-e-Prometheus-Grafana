@@ -23,8 +23,8 @@ groups:
         annotations:
           summary: Resolução DNS da loja falhou
       - alert: ErrosNaApi
-        expr: sum(rate(http_requests_total{status=~"5..",rota=~"/produtos|/pedidos"}[2m])) / clamp_min(sum(rate(http_requests_total{rota=~"/produtos|/pedidos"}[2m])), 0.001) > 0.05
-        for: 1m
+        expr: sum(rate(http_requests_total{status=~"5..",rota=~"/produtos|/pedidos"}[30s])) / clamp_min(sum(rate(http_requests_total{rota=~"/produtos|/pedidos"}[30s])), 0.001) > 0.05
+        for: 15s
         labels: {severity: critical}
         annotations:
           summary: Taxa de erros da loja acima de 5%

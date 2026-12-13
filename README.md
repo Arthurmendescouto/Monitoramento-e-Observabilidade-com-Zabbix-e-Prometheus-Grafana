@@ -32,6 +32,19 @@ make check-zabbix
 make check-agentes
 ```
 
+Para demonstrar a reconstrução completa em uma única execução, use:
+
+```sh
+make recriar
+```
+
+Esse alvo destrói o laboratório com `containerlab destroy --cleanup` e executa
+novamente toda a construção e configuração, sem alterações intermediárias.
+
+Depois da reconstrução, execute `make pedido-filial` para criar um pedido pelo
+nome da loja a partir do cliente da filial e mostrar os dois roteadores no
+traceroute.
+
 | Interface | Endereço no computador do laboratório |
 | --- | --- |
 | Loja | `http://127.0.0.1:8081` |
@@ -169,7 +182,7 @@ Durante a queda, procure **WAN: roteador da filial inacessível** em **Monitorin
 
 O `make configurar-zabbix` cria o canal **E-mail Café Planalto** e a ação **Café Planalto - problemas por e-mail**. Ambos começam desativados. A ação acompanha os alertas de severidade **Warning** ou superior do grupo **Café Planalto** e envia mensagens na abertura e na recuperação.
 
-Se já configurou o e-mail local do Alertmanager e quer usar a mesma conta e destinatário no Zabbix, execute `python3 configs/zabbix/reutilizar_email_local.py` no Ubuntu depois de `make configurar-zabbix`. O programa usa os arquivos locais ignorados pelo Git e ativa o canal e a ação. Confira o recebimento de um alerta de teste. Alternativamente, configure manualmente conforme os passos abaixo.
+Se já configurou o e-mail local do Alertmanager e quer usar a mesma conta e destinatário no Zabbix, mantenha `configs/alertmanager/local/email.yml` e execute `make configurar-zabbix`; o procedimento reutiliza o canal automaticamente e de forma idempotente. Também é possível executar `python3 configs/zabbix/reutilizar_email_local.py` diretamente. O programa usa os arquivos locais ignorados pelo Git e ativa o canal e a ação. Confira o recebimento de um alerta de teste. Alternativamente, configure manualmente conforme os passos abaixo.
 
 1. No Zabbix, abra **Alerts → Media types → E-mail Café Planalto**. Configure a conta que vai **enviar** os avisos. Use os dados SMTP do seu provedor e mantenha a verificação do certificado ativada. O SMTP é o serviço que o Zabbix usa para enviar o e-mail.
 2. Se usar Gmail com uma conta que permite senha de app, selecione **Gmail**, informe o endereço remetente e use uma [senha de app do Google](https://support.google.com/accounts/answer/185833?hl=pt-BR), disponível com a verificação em duas etapas. Digite a senha de app no próprio Zabbix. Para outros provedores, use as configurações e o método de autenticação indicados pelo provedor.
@@ -193,9 +206,14 @@ Execute os comandos na raiz do projeto no Ubuntu. Confira primeiro `make check` 
 | 6. Erros da API | `caos '{"latencia_ms":0,"taxa_erro":0.2}'` | `caos '{"latencia_ms":0,"taxa_erro":0}'` | Veja respostas 500 no RED e no Loki. A sonda HTTP consulta `/produtos` e pode falhar quando pegar um desses erros, consumindo o orçamento de disponibilidade. |
 | 7. DNS | `sudo docker stop clab-cafeplanalto-dns` | `make restaurar-dns` | Veja a sonda DNS com `probe_success=0`, a checagem `net.dns` no Zabbix e a consulta do nome da loja a partir da filial falhando. |
 
-No caso da API, defina primeiro a função `caos` conforme a seção **Ensaiar lentidão e erros da API**. As regras do Prometheus com `for: 1m` precisam ficar acima do limite por um minuto. Para erros aleatórios, o RED e o Loki podem mostrar o efeito antes que uma sondagem capture uma falha.
+Para a queda do roteador da filial usada no novo barema, execute
+`sudo docker stop clab-cafeplanalto-r-filial` e recupere com
+`make restaurar-filial`. O alvo remove o nó parado e o Containerlab o recria
+com os enlaces e as rotas estáticas da WAN.
 
-`make restaurar-db` e `make restaurar-dns` devem ser usados após o `docker stop` do cenário. Eles retiram só o contêiner parado e deixam o Containerlab recriar o nó e seus enlaces. O volume do PostgreSQL mantém os pedidos. Use os mesmos parâmetros de Docker e de Alertmanager empregados na subida. Após cada recuperação, rode `make check` e confira as novas amostras nas duas ferramentas.
+No caso da API, defina primeiro a função `caos` conforme a seção **Ensaiar lentidão e erros da API**. A regra de erros fica acima do limite por 15 segundos. Para erros aleatórios, o RED e o Loki podem mostrar o efeito antes que uma sondagem capture uma falha.
+
+`make restaurar-db`, `make restaurar-dns` e `make restaurar-filial` devem ser usados após o `docker stop` do cenário. Eles retiram só o contêiner parado e deixam o Containerlab recriar o nó e seus enlaces. O volume do PostgreSQL mantém os pedidos. Use os mesmos parâmetros de Docker e de Alertmanager empregados na subida. Após cada recuperação, rode `make check` e confira as novas amostras nas duas ferramentas.
 
 O Prometheus fica em `172.20.99.20`, na LAN de Gerência. A cada 15 segundos ele lê `/metrics` da API em `172.20.10.21:8000`, usando a interface `eth1` e o roteador da matriz. Abra `http://127.0.0.1:9090/targets` e confira o job `api` e os demais alvos. Na tela de consulta, `up{job="api"}` deve retornar `1`.
 
