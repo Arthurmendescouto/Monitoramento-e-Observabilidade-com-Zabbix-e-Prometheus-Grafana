@@ -62,6 +62,8 @@ restaurar-filial:
 	@estado=$$(sudo docker inspect -f '{{.State.Status}}' clab-cafeplanalto-r-filial) && \
 		[ "$$estado" = exited ] && sudo docker rm clab-cafeplanalto-r-filial
 	sudo --preserve-env=LAB_DOCKER_SOCKET,DOCKER_HOST,ALERTMANAGER_CONFIG containerlab deploy -t $(TOPOLOGIA)
+	sudo docker exec clab-cafeplanalto-r-matriz ip addr replace 10.0.0.1/30 dev eth1
+	$(MAKE) restaurar-rota-filial
 
 pedido-filial:
 	sudo docker exec $(CLIENTE) curl --noproxy '*' --fail --silent --show-error --max-time 10 \
